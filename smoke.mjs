@@ -20,6 +20,7 @@ try{
   await page.check('#remove')
   await page.waitForSelector('#remove:enabled')
   assert.ok(await page.isChecked('#remove'))
+  assert.equal(await page.inputValue('#cutoutModel'),'portrait')
   await page.click('#blue')
   await page.click('#erase')
   await page.locator('#result').click()

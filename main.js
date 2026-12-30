@@ -124,6 +124,9 @@ async function loadPhoto(file){
     $('#size').value=style?.size??'35,45'
     $('#custom').value=style?.custom??'#b5dcfa'
     mask=null
+    masks={}
+    method.value=style?.method??'portrait'
+    $('#cutoutOptions').hidden=true
     resetBrush()
     setDetail(style)
     remove.checked=false
@@ -202,7 +205,8 @@ enhance.onchange=strength.oninput=()=>{
   $('#amount').textContent=strength.value+'%'
   draw()
 }
-let mask, background
+let mask, background,masks={}
+const method=$('#cutoutModel')
 let mode='move',inverse,historyMasks=[]
 function brushMode(next){
   comparing(false)
@@ -226,6 +230,7 @@ function copyMask(source){
 }
 $('#undo').onclick=()=>{
   mask=historyMasks.pop()
+  masks[method.value]=mask
   $('#undo').disabled=!historyMasks.length
   draw()
 }
@@ -239,28 +244,46 @@ for(const id of ['white','blue','custom']){
   $('#'+id).onclick=select
   if(id==='custom') $('#custom').oninput=select
 }
-remove.onchange=async()=>{
+async function generateMask(id){
+  if(id==='portrait'){
+    const {matte}=await import('./matting.js')
+    return matte(img,face)
+  }
+  const {portraitMask}=await import('./background.js')
+  return portraitMask(img)
+}
+method.onchange=remove.onchange=async()=>{
   brushMode('move')
-  colors.hidden=!remove.checked
+  $('#cutoutOptions').hidden=colors.hidden=!remove.checked
   progress.textContent=''
-  if(remove.checked&&!mask){
-    $('#saveJpeg').disabled=$('#skip').disabled=remove.disabled=$('#confirm').disabled=$('#replace').disabled=true
+  let fallback=false
+  if(remove.checked&&!masks[method.value]){
+    $('#touchup').hidden=true
+    method.disabled=$('#saveJpeg').disabled=$('#skip').disabled=remove.disabled=$('#confirm').disabled=$('#replace').disabled=true
     progress.textContent='Removing background locally. The first run may take a moment…'
     try{
-      const {portraitMask}=await import('./background.js')
-      const matrix=inverse.inverse().translate(-img.width/2,-img.height/2)
-      mask=await portraitMask(img,{matrix,width:canvas.width,height:canvas.height})
+      try{
+        masks[method.value]=await generateMask(method.value)
+      }catch{
+        method.value=method.value==='portrait'?'standard':'portrait'
+        masks[method.value]??=await generateMask(method.value)
+        fallback=true
+      }
     }catch(error){
       console.error(error)
       remove.checked=false
-      colors.hidden=true
+      $('#cutoutOptions').hidden=colors.hidden=true
       progress.textContent='Could not isolate the person. Try a clearer portrait or keep the original.'
     }finally{
-      $('#saveJpeg').disabled=$('#skip').disabled=remove.disabled=$('#confirm').disabled=$('#replace').disabled=false
+      method.disabled=$('#saveJpeg').disabled=$('#skip').disabled=remove.disabled=$('#confirm').disabled=$('#replace').disabled=false
     }
   }
+  if(remove.checked&&mask!==masks[method.value]){
+    mask=masks[method.value]
+    resetBrush()
+  }
   $('#touchup').hidden=!remove.checked
-  if(remove.checked) progress.textContent='Use Erase or Restore on the preview to touch up edges.'
+  if(remove.checked)progress.textContent=fallback?'Switched methods because the first cutout failed. Check the face and hair.':'Try the other method if edges look wrong. Each keeps its own brush edits.'
   draw()
 }
 function draw(){
@@ -372,13 +395,13 @@ canvas.onkeydown=e=>{
 
 $('#confirm').onclick=()=>{
   const person={
-    filename,img,face,angle,cx,cy,w,h,mask,colorId,enhanced:enhance.checked,strength:strength.value,
+    filename,img,face,angle,cx,cy,w,h,masks,method:method.value,colorId,enhanced:enhance.checked,strength:strength.value,
     size:$('#size').value,zoom:zoom.value,custom:$('#custom').value,removed:remove.checked,
     photo:canvas.toDataURL('image/jpeg',.97),
     copies:editing?.copies??(batchSize===1&&!people.length?8:1)
   }
   batchStyle=queue.length&&$('#repeatStyle').checked?
-    {size:person.size,custom:person.custom,colorId,removed:person.removed,enhanced:person.enhanced,strength:person.strength}:null
+    {size:person.size,custom:person.custom,colorId,removed:person.removed,method:person.method,enhanced:person.enhanced,strength:person.strength}:null
   if(editing){
     people[people.indexOf(editing)]=person
   }else people.push(person)
@@ -386,10 +409,13 @@ $('#confirm').onclick=()=>{
 }
 function edit(person){
   editing=person
-  ;({filename,img,face,mask}=person)
+  ;({filename,img,face}=person)
   $('#size').value=person.size
   remove.checked=person.removed
-  if(mask)mask=copyMask(mask)
+  method.value=person.method
+  masks=Object.fromEntries(Object.entries(person.masks).map(([id,m])=>[id,copyMask(m)]))
+  mask=masks[method.value]
+  $('#cutoutOptions').hidden=!person.removed
   resetBrush()
   setDetail(person)
   colors.hidden=!person.removed
@@ -728,6 +754,7 @@ for(const format of ['pdf','word']) $('#'+format).onclick=async()=>{
     status.textContent=''
   }catch(error){console.error(error);status.textContent='Download failed. Please try again.'}
 }
+
 
 
 

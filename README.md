@@ -43,6 +43,6 @@ The main branch contains source. GitHub Pages serves the production build from t
 
 - The demonstration portrait is AI-generated.
 - Face detection uses [Human](https://github.com/vladmandic/human) and its bundled BlazeFace model.
-- Background removal uses MediaPipe Tasks Vision and the [MediaPipe multiclass portrait model](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite).
-  A second pass checks the cropped subject against a uniform backdrop and rejects large changes to the original mask.
+- Portrait mode uses [MODNet](https://github.com/ZHKKKe/MODNet) via the [Xenova ONNX conversion](https://huggingface.co/Xenova/modnet/tree/fa2fa546052fba4c08921230a26cc69a333fca12) and ONNX Runtime Web. The model weights are distributed under [Apache 2.0](public/MODNet-LICENSE.txt).
+- Standard mode uses MediaPipe Tasks Vision and the [MediaPipe multiclass portrait model](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite). The methods run independently. Each retains its own brush edits. Turning off background removal restores the original background.
 - DM Sans, Caveat, Lucide, jsPDF and docx are bundled locally. Vite generates dependency notices in dist/.vite/license.md.

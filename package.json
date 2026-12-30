@@ -19,12 +19,13 @@
     "@vladmandic/human": "^3.4.1",
     "docx": "^9.22.0",
     "jspdf": "^4.2.1",
-    "lucide": "^1.97.0"
+    "lucide": "^1.97.0",
+    "onnxruntime-web": "^1.22.0"
   },
   "type": "module",
   "private": true,
   "devDependencies": {
-    "vite": "^8.4.6",
-    "playwright": "^1.66.1"
+    "playwright": "^1.66.1",
+    "vite": "^8.4.6"
   }
 }

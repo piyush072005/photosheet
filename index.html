@@ -76,6 +76,10 @@
 <div class="row"><button id="rotate"><i data-lucide="rotate-cw"></i>Rotate</button><button id="reset"><i data-lucide="refresh-ccw"></i>Reset crop</button></div>
 <div class="background">
 <label class="toggle">Remove background<input type="checkbox" role="switch" id="remove"></label>
+<div id="cutoutOptions" hidden>
+<label for="cutoutModel">Cutout method</label>
+<select id="cutoutModel"><option value="portrait">Portrait · soft edges</option><option value="standard">Standard · firmer edges</option></select>
+</div>
 <div id="colors" hidden role="group" aria-label="Background color">
 <button id="white" aria-pressed="true"><span></span>White</button>
 <button id="blue" aria-pressed="false"><span></span>Blue</button>

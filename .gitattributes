@@ -3,3 +3,4 @@
 *.tflite binary
 *.png binary
 *.wasm binary
+*.onnx binary

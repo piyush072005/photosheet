@@ -1,55 +1,15 @@
+import {clearSpecks} from './mask.js'
 import { ImageSegmenter } from '@mediapipe/tasks-vision'
 import wasmLoaderPath from '@mediapipe/tasks-vision/vision_wasm_internal.js?url'
 import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url'
 
 let segmenter
-export async function portraitMask(image,crop){
+export async function portraitMask(image){
   segmenter ??= await ImageSegmenter.createFromOptions({wasmLoaderPath,wasmBinaryPath},{
     baseOptions:{modelAssetPath:new URL('portrait.tflite',document.baseURI).href,delegate:'CPU'},
     runningMode:'IMAGE',outputConfidenceMasks:true,outputCategoryMask:false
   })
-  const first=segment(image)
-  // Re-evaluate the actual print framing against a uniform background.
-  // This removes surrounding clutter as a cue for the second inference.
-  const view=document.createElement('canvas')
-  view.width=crop.width
-  view.height=crop.height
-  const ctx=view.getContext('2d')
-  ctx.setTransform(crop.matrix)
-  ctx.drawImage(image,0,0)
-  ctx.globalCompositeOperation='destination-in'
-  ctx.drawImage(first,0,0,image.width,image.height)
-  ctx.resetTransform()
-  ctx.globalCompositeOperation='destination-over'
-  ctx.fillStyle='#438ad9'
-  ctx.fillRect(0,0,view.width,view.height)
-  let second
-  try{second=segment(view)}catch{return first}
-  const w=first.width,h=first.height
-  const output=first.getContext('2d')
-  const data=output.getImageData(0,0,w,h)
-  const refined=second.getContext('2d').getImageData(0,0,second.width,second.height).data
-  const m=new DOMMatrix().scale(second.width/view.width,second.height/view.height)
-    .multiply(crop.matrix).scale(image.width/w,image.height/h)
-  let originalArea=0,removedArea=0
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const i=(y*w+x)*4+3
-    if(!data.data[i])continue
-    const u=Math.floor((x+.5)*m.a+(y+.5)*m.c+m.e)
-    const v=Math.floor((x+.5)*m.b+(y+.5)*m.d+m.f)
-    if(u<0||u>=second.width||v<0||v>=second.height)continue
-    const before=data.data[i]
-    // Keep the first pass at the cropped sides and base where shoulders
-    // leave the frame. Never add pixels the original mask rejected.
-    const blend=Math.min(1,u/12,(second.width-u)/12,(second.height-v)/12)
-    const after=Math.min(before,refined[(v*second.width+u)*4+3])
-    data.data[i]=before-(before-after)*blend
-    originalArea+=before
-    removedArea+=before-data.data[i]
-  }
-  // Reject unstable second passes that remove large parts of the person.
-  if(removedArea<originalArea*.15)output.putImageData(data,0,0)
-  return first
+  return segment(image)
 }
 
 function segment(image){
@@ -97,27 +57,6 @@ function segment(image){
   }finally{result.close()}
 }
 
-function clearSpecks(alpha,w,h){
-  const visited=new Uint8Array(alpha.length),queue=new Int32Array(alpha.length)
-  function visit(i){
-    if(!visited[i]&&alpha[i]>.04){visited[i]=1;queue[end++]=i}
-  }
-  let end
-  for(let start=0;start<alpha.length;start++){
-    if(visited[start]||alpha[start]<=.04)continue
-    end=0
-    visit(start)
-    for(let j=0;j<end;j++){
-      const i=queue[j]
-      if(i%w)visit(i-1)
-      if(i%w<w-1)visit(i+1)
-      if(i>=w)visit(i-w)
-      if(i<w*(h-1))visit(i+w)
-    }
-    if(end<alpha.length*.002)for(let j=0;j<end;j++)alpha[queue[j]]=0
-  }
-}
-
 // A guided filter aligns the soft model boundary to local image contrast.
 // Integral sums keep the work linear in the number of pixels.
 function refineEdges(mask,luma,w,h){
@@ -151,4 +90,6 @@ function refineEdges(mask,luma,w,h){
   const slope=average(a),offset=average(b)
   for(let i=0;i<mask.length;i++)mask[i]=slope[i]*luma[i]+offset[i]
 }
+
+
 
