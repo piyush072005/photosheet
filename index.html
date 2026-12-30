@@ -5,8 +5,8 @@
 <link rel="icon" href="./icon.svg"><title>PhotoSheet — Passport photo maker</title>
 <meta name="description" content="Crop passport photos, change backgrounds and print multiple portraits on one sheet. Download JPEG, PDF or Word files. Photos stay on your device.">
 <meta name="theme-color" content="#f9f8f4">
-  <script type="module" crossorigin src="./assets/index-BY8-5qAa.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-zUt0tb8O.css">
+  <script type="module" crossorigin src="./assets/index-ddxhJG2I.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DATxe7SP.css">
 </head>
 <body>
 <header><nav><a href="./" class="brand"><i data-lucide="scan-face"></i>PhotoSheet</a>
@@ -51,6 +51,15 @@
 <button id="saveJpeg" class="back"><i data-lucide="download"></i>Save JPEG</button>
 </div>
 <small id="resolution"></small>
+<div id="touchup" hidden>
+<div class="brushModes" role="group" aria-label="Background touch-up">
+<button id="move" aria-pressed="true">Move</button>
+<button id="erase" aria-pressed="false">Erase</button>
+<button id="restore" aria-pressed="false">Restore</button>
+<button id="undo" disabled>Undo</button>
+</div>
+<label id="brushSize" hidden>Brush size<input id="brush" type="range" min="4" max="85" value="28"></label>
+</div>
 </div>
 <div class="controls">
 <div class="editor-actions"><button class="back" id="replace">Change photo</button><button class="back" id="skip">Skip photo</button></div>
@@ -69,7 +78,15 @@
 </div>
 <small id="progress" role="status"></small>
 </div>
-<label id="batchOption" class="split" hidden><input type="checkbox" id="repeatStyle">Use this size and background for remaining photos</label>
+<div class="background">
+<label class="toggle">Enhance detail<input type="checkbox" role="switch" id="enhance"></label>
+<div id="clarity" hidden>
+<label for="strength">Sharpness <output id="amount">45%</output></label>
+<input id="strength" type="range" min="0" max="100" value="45">
+<small>Sharpens existing detail and doubles JPEG dimensions. Check for grain before saving.</small>
+</div>
+</div>
+<label id="batchOption" class="split" hidden><input type="checkbox" id="repeatStyle">Reuse size, background and detail settings</label>
 <button class="primary" id="confirm">Confirm crop<i data-lucide="arrow-right"></i></button>
 </div></section>
 <section hidden id="layout" class="workspace">
