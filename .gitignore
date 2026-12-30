@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.publish/
+test-*.png
+test-*.pdf
+test-*.docx
+.env
+.env.*
+*.log
+.DS_Store
