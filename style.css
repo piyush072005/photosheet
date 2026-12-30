@@ -216,6 +216,15 @@ h2{font-size:35px}.controls{gap:12px}.row button{padding:11px 5px;font-size:14px
 #guides:before,#guides:after{content:"";position:absolute;inset:0 33.333%;border-inline:1px solid #fffd;filter:drop-shadow(0 0 1px #0007)}
 #guides:after{inset:33.333% 0;border:none;border-block:1px solid #fffd}
 #resolution{text-align:center}
+#touchup{width:100%;max-width:380px}
+.brushModes{display:flex;gap:5px}
+.brushModes button{flex:1;font-size:14px;padding:9px 2px}
+.brushModes [aria-pressed=true]{background:var(--blue);color:white;border-color:var(--blue)}
+#brushSize,#clarity label{display:flex;align-items:center;gap:14px;margin:10px 0 0;font-size:14px}
+#brush{min-width:0;flex:1}
+#strength{width:100%;margin:10px 0}
+#amount{margin-left:auto;color:var(--blue)}
+@media(min-width:761px){#editor .stage{position:sticky;top:12px;align-self:start}}
 #batchOption{align-items:start}
 #batchOption input{flex-shrink:0;margin-top:2px}
 #startOver{margin:6px auto;color:#526073}

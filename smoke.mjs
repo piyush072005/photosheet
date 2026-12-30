@@ -21,6 +21,13 @@ try{
   await page.waitForSelector('#remove:enabled')
   assert.ok(await page.isChecked('#remove'))
   await page.click('#blue')
+  await page.click('#erase')
+  await page.locator('#editor canvas').click()
+  await page.click('#undo')
+  await page.click('#move')
+  await page.check('#enhance')
+  assert.match(await page.innerText('#resolution'),/1654 × 2126/)
+  await checkWidth()
   for(const id of ['saveJpeg','pdf','word']){
     if(id==='pdf'){
       await page.click('#confirm')

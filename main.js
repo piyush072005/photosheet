@@ -1,4 +1,5 @@
 import './style.css'
+import {enhanceDetail} from './enhance.js'
 import {setupTemplates} from './templates.js'
 import {createIcons,BookmarkPlus,FolderOpen,ScanFace,CircleHelp,ShieldCheck,Upload,ImagePlus,Crop,Printer,ArrowLeft,ZoomOut,ZoomIn,RotateCw,RefreshCcw,ArrowRight,Download,FileText} from 'lucide'
 createIcons({icons:{BookmarkPlus,FolderOpen,ScanFace,CircleHelp,ShieldCheck,Upload,ImagePlus,Crop,Printer,ArrowLeft,ZoomOut,ZoomIn,RotateCw,RefreshCcw,ArrowRight,Download,FileText}})
@@ -123,6 +124,8 @@ async function loadPhoto(file){
     $('#size').value=style?.size??'35,45'
     $('#custom').value=style?.custom??'#b5dcfa'
     mask=null
+    resetBrush()
+    setDetail(style)
     remove.checked=false
     colors.hidden=true
     progress.textContent=''
@@ -159,7 +162,44 @@ function reset(){
   draw()
 }
 const remove=$('#remove'), colors=$('#colors'), progress=$('#progress')
+const enhance=$('#enhance'),strength=$('#strength')
+function setDetail(style){
+  enhance.checked=!!style?.enhanced
+  strength.value=style?.strength??45
+  $('#clarity').hidden=!enhance.checked
+  $('#amount').textContent=strength.value+'%'
+}
+enhance.onchange=strength.oninput=()=>{
+  $('#clarity').hidden=!enhance.checked
+  $('#amount').textContent=strength.value+'%'
+  draw()
+}
 let mask, background
+let mode='move',inverse,historyMasks=[]
+function brushMode(next){
+  mode=next
+  for(const id of ['move','erase','restore'])$('#'+id).setAttribute('aria-pressed',id===next)
+  $('#brushSize').hidden=next==='move'
+  canvas.style.cursor=next==='move'?'move':'crosshair'
+}
+function resetBrush(){
+  brushMode('move')
+  historyMasks=[]
+  $('#undo').disabled=true
+  $('#touchup').hidden=!mask||!remove.checked
+}
+for(const id of ['move','erase','restore'])$('#'+id).onclick=()=>brushMode(id)
+function copyMask(source){
+  const copy=document.createElement('canvas')
+  copy.width=source.width;copy.height=source.height
+  copy.getContext('2d').drawImage(source,0,0)
+  return copy
+}
+$('#undo').onclick=()=>{
+  mask=historyMasks.pop()
+  $('#undo').disabled=!historyMasks.length
+  draw()
+}
 function chooseColor(id){ colorId=id
   background={white:'#ffffff',blue:'#438ad9',custom:$('#custom').value}[id]
   for(const button of colors.querySelectorAll('button')) button.setAttribute('aria-pressed',button.id===id)
@@ -171,11 +211,12 @@ for(const id of ['white','blue','custom']){
   if(id==='custom') $('#custom').oninput=select
 }
 remove.onchange=async()=>{
+  brushMode('move')
   colors.hidden=!remove.checked
   progress.textContent=''
   if(remove.checked&&!mask){
     $('#saveJpeg').disabled=$('#skip').disabled=remove.disabled=$('#confirm').disabled=$('#replace').disabled=true
-    progress.textContent='Removing background on this device…'
+    progress.textContent='Removing background locally. The first run may take a moment…'
     try{
       const {portraitMask}=await import('./background.js')
       mask=await portraitMask(img)
@@ -188,7 +229,8 @@ remove.onchange=async()=>{
       $('#saveJpeg').disabled=$('#skip').disabled=remove.disabled=$('#confirm').disabled=$('#replace').disabled=false
     }
   }
-  if(remove.checked) progress.textContent='Check the edges around your hair and shoulders.'
+  $('#touchup').hidden=!remove.checked
+  if(remove.checked) progress.textContent='Use Erase or Restore on the preview to touch up edges.'
   draw()
 }
 function draw(){
@@ -196,16 +238,24 @@ function draw(){
   scale=Math.max(cw/iw,ch/ih)*Number(zoom.value)
   const ppi=Math.round(600/scale)
   $('#resolution').classList.toggle('warning',ppi<300)
-  $('#resolution').textContent=ppi<300?'Low detail at this zoom. Zoom out or use a larger photo.':w+' × '+h+' mm · '+cw+' × '+ch+' px'
+  const factor=enhance.checked?2:1
+  $('#resolution').textContent=w+' × '+h+' mm · JPEG '+cw*factor+' × '+ch*factor+' px'+(ppi<300?' · Low source detail. Try zooming out.':'')
   const dx=cw/(2*scale),dy=ch/(2*scale)
   cx=clamp(cx,dx,iw-dx);cy=clamp(cy,dy,ih-dy)
-  ctx.clearRect(0,0,cw,ch)
+  renderCrop(ctx,1)
+}
+function renderCrop(ctx,factor){
+  const [iw,ih]=dimensions(),cw=canvas.width,ch=canvas.height
+  ctx.clearRect(0,0,cw*factor,ch*factor)
   ctx.save()
+  ctx.scale(factor,factor)
   ctx.translate(cw/2+(iw/2-cx)*scale,ch/2+(ih/2-cy)*scale)
   ctx.rotate(angle*Math.PI/2)
   ctx.scale(scale,scale)
   ctx.imageSmoothingQuality='high'
   ctx.drawImage(img,-img.width/2,-img.height/2)
+  if(factor===1)inverse=ctx.getTransform().inverse()
+  if(enhance.checked)enhanceDetail(ctx,scale*factor,Number(strength.value))
   if(remove.checked&&mask){
     ctx.globalCompositeOperation='destination-in'
     ctx.drawImage(mask,-img.width/2,-img.height/2,img.width,img.height)
@@ -214,14 +264,21 @@ function draw(){
   ctx.save()
   ctx.globalCompositeOperation='destination-over'
   ctx.fillStyle=remove.checked&&mask?background:'white'
-  ctx.fillRect(0,0,cw,ch)
+  ctx.fillRect(0,0,cw*factor,ch*factor)
   ctx.restore()
 }
 $('#reset').onclick=$('#size').onchange=reset
 $('#guideToggle').onchange=()=>{$('#guides').hidden=!$('#guideToggle').checked}
 $('#saveJpeg').onclick=()=>{
   const link=document.createElement('a')
-  link.href=canvas.toDataURL('image/jpeg',.97)
+  let output=canvas
+  if(enhance.checked){
+    output=document.createElement('canvas')
+    output.width=canvas.width*2
+    output.height=canvas.height*2
+    renderCrop(output.getContext('2d'),2)
+  }
+  link.href=output.toDataURL('image/jpeg',.97)
   link.download='portrait-'+w+'x'+h+'mm.jpg'
   link.click()
 }
@@ -233,10 +290,38 @@ $('#rotate').onclick=()=>{
   draw()
 }
 let drag
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=e}
+function paint(from,to){
+  const bounds=canvas.getBoundingClientRect()
+  const k=canvas.width/bounds.width
+  const point=e=>inverse.transformPoint({x:(e.clientX-bounds.left)*k,y:(e.clientY-bounds.top)*k})
+  const a=point(from),b=point(to),brush=mask.getContext('2d')
+  brush.save()
+  brush.scale(mask.width/img.width,mask.height/img.height)
+  brush.translate(img.width/2,img.height/2)
+  brush.globalCompositeOperation=mode==='erase'?'destination-out':'source-over'
+  brush.lineWidth=Number($('#brush').value)*k/scale
+  brush.lineCap='round'
+  brush.beginPath()
+  brush.moveTo(a.x,a.y)
+  brush.lineTo(b.x+.001,b.y)
+  brush.stroke()
+  brush.restore()
+  draw()
+}
+canvas.onpointerdown=e=>{
+  if(!e.isPrimary)return
+  canvas.setPointerCapture(e.pointerId);drag=e
+  if(mode!=='move'){
+    if(historyMasks.length>=8)historyMasks.shift()
+    historyMasks.push(copyMask(mask))
+    $('#undo').disabled=false
+    paint(e,e)
+  }
+}
 canvas.onlostpointercapture=()=>drag=null
 canvas.onpointermove=e=>{
-  if(!drag)return
+  if(!drag||e.pointerId!==drag.pointerId)return
+  if(mode!=='move'){paint(drag,e);drag=e;return}
   const k=canvas.width/canvas.getBoundingClientRect().width/scale
   cx+=(drag.clientX-e.clientX)*k;cy+=(drag.clientY-e.clientY)*k
   drag=e;draw()
@@ -251,13 +336,13 @@ canvas.onkeydown=e=>{
 
 $('#confirm').onclick=()=>{
   const person={
-    filename,img,face,angle,cx,cy,w,h,mask,colorId,
+    filename,img,face,angle,cx,cy,w,h,mask,colorId,enhanced:enhance.checked,strength:strength.value,
     size:$('#size').value,zoom:zoom.value,custom:$('#custom').value,removed:remove.checked,
     photo:canvas.toDataURL('image/jpeg',.97),
     copies:editing?.copies??(batchSize===1&&!people.length?8:1)
   }
   batchStyle=queue.length&&$('#repeatStyle').checked?
-    {size:person.size,custom:person.custom,colorId,removed:person.removed}:null
+    {size:person.size,custom:person.custom,colorId,removed:person.removed,enhanced:person.enhanced,strength:person.strength}:null
   if(editing){
     people[people.indexOf(editing)]=person
   }else people.push(person)
@@ -268,6 +353,9 @@ function edit(person){
   ;({filename,img,face,mask}=person)
   $('#size').value=person.size
   remove.checked=person.removed
+  if(mask)mask=copyMask(mask)
+  resetBrush()
+  setDetail(person)
   colors.hidden=!person.removed
   progress.textContent=person.removed?'Check the edges around your hair and shoulders.':''
   $('#custom').value=person.custom
