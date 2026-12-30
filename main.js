@@ -4,7 +4,7 @@ import {setupTemplates} from './templates.js'
 import {createIcons,BookmarkPlus,FolderOpen,ScanFace,CircleHelp,ShieldCheck,Upload,ImagePlus,Crop,Printer,ArrowLeft,ZoomOut,ZoomIn,RotateCw,RefreshCcw,ArrowRight,Download,FileText} from 'lucide'
 createIcons({icons:{BookmarkPlus,FolderOpen,ScanFace,CircleHelp,ShieldCheck,Upload,ImagePlus,Crop,Printer,ArrowLeft,ZoomOut,ZoomIn,RotateCw,RefreshCcw,ArrowRight,Download,FileText}})
 const $ = s => document.querySelector(s)
-const canvas=$('canvas'), ctx=canvas.getContext('2d'), zoom=$('#zoom'), status=$('#status')
+const canvas=$('#result'), ctx=canvas.getContext('2d'), zoom=$('#zoom'), status=$('#status')
 let img, detector, face, angle=0, cx,cy,w,h,scale
 let pages=[],pageIndex=0
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
@@ -163,7 +163,35 @@ function reset(){
 }
 const remove=$('#remove'), colors=$('#colors'), progress=$('#progress')
 const enhance=$('#enhance'),strength=$('#strength')
+const compare=$('#compare'),original=$('#original'),reveal=$('#reveal')
+function positionDivider(){
+  const value=Number(reveal.value)
+  $('#comparison').style.setProperty('--split',value+'%')
+  $('.beforeLabel').hidden=value<32
+  $('.afterLabel').hidden=value>68
+  reveal.setAttribute('aria-valuetext',value+'% original, '+(100-value)+'% edited')
+}
+function comparing(on){
+  $('#comparison').hidden=!on
+  compare.setAttribute('aria-pressed',String(on))
+  compare.textContent=on?'Back to edited photo':'Compare before & after'
+  canvas.tabIndex=on?-1:0
+  $('#guideToggle').disabled=on
+  $('#guides').hidden=on||!$('#guideToggle').checked
+  if(on){
+    reveal.value=50
+    positionDivider()
+    draw()
+    reveal.focus({preventScroll:true})
+  }
+}
+compare.onclick=()=>comparing($('#comparison').hidden)
+reveal.oninput=positionDivider
+reveal.onkeydown=e=>{
+  if(e.key==='Escape'){comparing(false);compare.focus()}
+}
 function setDetail(style){
+  comparing(false)
   enhance.checked=!!style?.enhanced
   strength.value=style?.strength??45
   $('#clarity').hidden=!enhance.checked
@@ -177,6 +205,7 @@ enhance.onchange=strength.oninput=()=>{
 let mask, background
 let mode='move',inverse,historyMasks=[]
 function brushMode(next){
+  comparing(false)
   mode=next
   for(const id of ['move','erase','restore'])$('#'+id).setAttribute('aria-pressed',id===next)
   $('#brushSize').hidden=next==='move'
@@ -219,7 +248,8 @@ remove.onchange=async()=>{
     progress.textContent='Removing background locally. The first run may take a moment…'
     try{
       const {portraitMask}=await import('./background.js')
-      mask=await portraitMask(img)
+      const matrix=inverse.inverse().translate(-img.width/2,-img.height/2)
+      mask=await portraitMask(img,{matrix,width:canvas.width,height:canvas.height})
     }catch(error){
       console.error(error)
       remove.checked=false
@@ -243,8 +273,14 @@ function draw(){
   const dx=cw/(2*scale),dy=ch/(2*scale)
   cx=clamp(cx,dx,iw-dx);cy=clamp(cy,dy,ih-dy)
   renderCrop(ctx,1)
+  compare.hidden=!(enhance.checked||remove.checked&&mask)
+  if(compare.hidden)comparing(false)
+  if(!$('#comparison').hidden){
+    if(original.width!==cw||original.height!==ch){original.width=cw;original.height=ch}
+    renderCrop(original.getContext('2d'),1,true)
+  }
 }
-function renderCrop(ctx,factor){
+function renderCrop(ctx,factor,before=false){
   const [iw,ih]=dimensions(),cw=canvas.width,ch=canvas.height
   ctx.clearRect(0,0,cw*factor,ch*factor)
   ctx.save()
@@ -255,15 +291,15 @@ function renderCrop(ctx,factor){
   ctx.imageSmoothingQuality='high'
   ctx.drawImage(img,-img.width/2,-img.height/2)
   if(factor===1)inverse=ctx.getTransform().inverse()
-  if(enhance.checked)enhanceDetail(ctx,scale*factor,Number(strength.value))
-  if(remove.checked&&mask){
+  if(!before&&enhance.checked)enhanceDetail(ctx,scale*factor,Number(strength.value))
+  if(!before&&remove.checked&&mask){
     ctx.globalCompositeOperation='destination-in'
     ctx.drawImage(mask,-img.width/2,-img.height/2,img.width,img.height)
   }
   ctx.restore()
   ctx.save()
   ctx.globalCompositeOperation='destination-over'
-  ctx.fillStyle=remove.checked&&mask?background:'white'
+  ctx.fillStyle=!before&&remove.checked&&mask?background:'white'
   ctx.fillRect(0,0,cw*factor,ch*factor)
   ctx.restore()
 }

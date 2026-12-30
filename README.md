@@ -9,6 +9,7 @@ Prepare passport photo sheets directly in your browser. Choose **Try a sample** 
 1. Select, paste or drop JPG, PNG or WebP images up to 20 MB each.
 2. Check the automatic crop. Drag or use arrow keys, zoom and rotate. Guides are preview-only. Turn on background removal and use Erase or Restore to touch up the mask. Undo reverses up to eight brush strokes. Switch to Move to reposition the portrait.
    Enable Enhance detail for adjustable sharpening on the sheet and a double-resolution individual JPEG. Upsampling cannot recover lost detail. Save an individual JPEG or confirm the crop to continue.
+   Choose **Compare before & after** once either edit is enabled. Drag across the image or use the arrow keys. The left side shows the original at the same crop, zoom and rotation. The right side shows your edits. The divider and original overlay are excluded from every export.
 3. For batches, optionally reuse the size and background settings while reviewing each crop separately.
 4. Choose the paper size, orientation and copies per person. Adjust margins and spacing in millimetres. The orientation comparison uses the selected sizes and counts.
 5. Print directly or download a PDF or Word document. Use the selected paper size and orientation, actual size (100%), one document copy, and no additional scaling or printer margins. Check that the printer supports the selected margins.
@@ -43,4 +44,5 @@ The main branch contains source. GitHub Pages serves the production build from t
 - The demonstration portrait is AI-generated.
 - Face detection uses [Human](https://github.com/vladmandic/human) and its bundled BlazeFace model.
 - Background removal uses MediaPipe Tasks Vision and the [MediaPipe multiclass portrait model](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite).
+  A second pass checks the cropped subject against a uniform backdrop and rejects large changes to the original mask.
 - DM Sans, Caveat, Lucide, jsPDF and docx are bundled locally. Vite generates dependency notices in dist/.vite/license.md.

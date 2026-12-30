@@ -42,8 +42,15 @@
 <input type="file" multiple accept="image/jpeg,image/png,image/webp" id="file" hidden>
 <section id="editor" hidden class="workspace">
 <div class="stage">
-<div class="cropFrame"><canvas tabindex="0" aria-label="Photo crop. Drag or use arrow keys to move."></canvas>
-<div id="guides" hidden aria-hidden="true"></div></div>
+<div class="cropFrame"><canvas id="result" tabindex="0" aria-label="Photo crop. Drag or use arrow keys to move."></canvas>
+<div id="guides" hidden aria-hidden="true"></div>
+<div id="comparison" hidden>
+<canvas id="original" aria-hidden="true"></canvas>
+<span class="beforeLabel">Before</span><span class="afterLabel">After</span>
+<div id="divider" aria-hidden="true"><span>‹ ›</span></div>
+<input id="reveal" type="range" min="0" max="100" value="50" aria-label="Show original on the left and edited photo on the right">
+</div></div>
+<button id="compare" aria-pressed="false" aria-controls="comparison" hidden>Compare before &amp; after</button>
 <div class="cropTools">
 <label class="split"><input id="guideToggle" type="checkbox">Show guides</label>
 <button id="saveJpeg" class="back"><i data-lucide="download"></i>Save JPEG</button>

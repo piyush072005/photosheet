@@ -22,10 +22,14 @@ try{
   assert.ok(await page.isChecked('#remove'))
   await page.click('#blue')
   await page.click('#erase')
-  await page.locator('#editor canvas').click()
+  await page.locator('#result').click()
   await page.click('#undo')
   await page.click('#move')
   await page.check('#enhance')
+  await page.click('#compare')
+  await page.press('#reveal','ArrowRight')
+  assert.equal(await page.inputValue('#reveal'),'51')
+  await page.press('#reveal','End')
   assert.match(await page.innerText('#resolution'),/1654 × 2126/)
   await checkWidth()
   for(const id of ['saveJpeg','pdf','word']){
@@ -44,3 +48,4 @@ try{
   assert.deepEqual(errors,[])
   console.log('Mobile sample, face detection, background removal and downloads passed on '+url)
 }finally{await browser.close()}
+
