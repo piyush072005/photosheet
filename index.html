@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="./icon.svg"><title>PhotoSheet — Passport photo maker</title>
+<meta name="description" content="Crop passport photos, change backgrounds and print multiple portraits on one sheet. Download JPEG, PDF or Word files. Photos stay on your device.">
+<meta name="theme-color" content="#f9f8f4">
+  <script type="module" crossorigin src="./assets/index-BY8-5qAa.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-zUt0tb8O.css">
+</head>
+<body>
+<header><nav><a href="./" class="brand"><i data-lucide="scan-face"></i>PhotoSheet</a>
+<button id="help"><i data-lucide="circle-help"></i>How it works</button>
+<span class="privacy"><i data-lucide="shield-check"></i>Photos stay on your device</span></nav></header>
+<main>
+<section id="home">
+<div class="hero">
+<div class="intro">
+<h1>Passport photos,<br><em>ready to print.</em></h1>
+<p>Upload and edit your portraits, choose your paper size, then print or download a PDF or Word document.</p>
+<div id="drop">
+<button class="primary" id="upload"><i data-lucide="upload"></i>Upload photos</button>
+<div>Drag and drop or paste images here</div>
+<small>JPG, PNG or WebP &nbsp;·&nbsp; Up to 20 MB each</small>
+</div>
+<div class="homeLinks">
+<button id="trySample" class="back"><i data-lucide="image-plus"></i>Try a sample</button>
+<button id="homeTemplates" class="back"><i data-lucide="folder-open"></i>Manage print templates</button>
+</div>
+</div>
+<div class="art" aria-hidden="true">
+<div class="paper">
+<div class="prints"><img src="./sample.png"><img src="./sample.png"><img src="./sample.png"><img src="./sample.png"></div>
+</div>
+<div class="note"><svg width="96" height="59" viewBox="0 0 96 59"><path d="M93 46 Q35 64 10 6 M6 26 L9 5 L29 14" stroke="currentColor" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>35 × 45 mm</div>
+</div>
+</div>
+<div class="steps">
+<article><i data-lucide="image-plus"></i><div><b>1. Upload photos</b><small>Choose one portrait per person.</small></div></article>
+<article><i data-lucide="crop"></i><div><b>2. Adjust the crop</b><small>Review the auto-crop or edit it.</small></div></article>
+<article><i data-lucide="printer"></i><div><b>3. Print or download</b><small>Choose your copies and print all pages.</small></div></article>
+</div>
+</section>
+<input type="file" multiple accept="image/jpeg,image/png,image/webp" id="file" hidden>
+<section id="editor" hidden class="workspace">
+<div class="stage">
+<div class="cropFrame"><canvas tabindex="0" aria-label="Photo crop. Drag or use arrow keys to move."></canvas>
+<div id="guides" hidden aria-hidden="true"></div></div>
+<div class="cropTools">
+<label class="split"><input id="guideToggle" type="checkbox">Show guides</label>
+<button id="saveJpeg" class="back"><i data-lucide="download"></i>Save JPEG</button>
+</div>
+<small id="resolution"></small>
+</div>
+<div class="controls">
+<div class="editor-actions"><button class="back" id="replace">Change photo</button><button class="back" id="skip">Skip photo</button></div>
+<small id="filename"></small>
+<h2>Adjust the crop</h2><p id="tip"></p>
+<label for="size">Photo size</label><select id="size">
+<option value="35,45">35 × 45 mm</option><option value="50.8,50.8">2 × 2 inches (50.8 × 50.8 mm)</option><option value="35,35">35 × 35 mm</option><option value="33,48">33 × 48 mm</option><option value="40,60">40 × 60 mm</option><option value="50,70">50 × 70 mm</option></select>
+<label for="zoom">Zoom</label><div class="row"><i data-lucide="zoom-out"></i><input type="range" id="zoom" min="1" max="8" step=".001"><i data-lucide="zoom-in"></i></div>
+<div class="row"><button id="rotate"><i data-lucide="rotate-cw"></i>Rotate</button><button id="reset"><i data-lucide="refresh-ccw"></i>Reset crop</button></div>
+<div class="background">
+<label class="toggle">Remove background<input type="checkbox" role="switch" id="remove"></label>
+<div id="colors" hidden role="group" aria-label="Background color">
+<button id="white" aria-pressed="true"><span></span>White</button>
+<button id="blue" aria-pressed="false"><span></span>Blue</button>
+<label for="custom"><input id="custom" type="color" value="#b5dcfa">Custom</label>
+</div>
+<small id="progress" role="status"></small>
+</div>
+<label id="batchOption" class="split" hidden><input type="checkbox" id="repeatStyle">Use this size and background for remaining photos</label>
+<button class="primary" id="confirm">Confirm crop<i data-lucide="arrow-right"></i></button>
+</div></section>
+<section hidden id="layout" class="workspace">
+<div class="stage"><div id="sheet"></div>
+<div id="pager" hidden>
+<button id="prev" aria-label="Previous page"><i data-lucide="arrow-left"></i></button>
+<div aria-live="polite"><b id="pageNumber"></b><small id="pageCopies"></small></div>
+<button id="next" aria-label="Next page"><i data-lucide="arrow-right"></i></button>
+</div>
+<div id="measurements">
+<div class="editor-actions"><b>Layout (mm)</b><button class="back" id="resetLayout">Reset defaults</button></div>
+<div id="linked" class="measures">
+<label>Margins<input id="margin" type="number" min="0" step="0.1" value="8" required></label>
+<label>Photo spacing<input id="spacing" type="number" min="0" step="0.1" value="2" required></label>
+</div>
+<div id="separate" class="measures" hidden>
+<label>Left<input id="left" type="number" min="0" step="0.1" required></label>
+<label>Right<input id="right" type="number" min="0" step="0.1" required></label>
+<label>Top<input id="top" type="number" min="0" step="0.1" required></label>
+<label>Bottom<input id="bottom" type="number" min="0" step="0.1" required></label>
+<label>Column gap<input id="horizontal" type="number" min="0" step="0.1" required></label>
+<label>Row gap<input id="vertical" type="number" min="0" step="0.1" required></label>
+</div>
+<label class="split"><input type="checkbox" id="split">Set each margin and gap separately</label>
+<small id="layoutInfo" aria-live="polite"></small>
+</div></div>
+<div class="controls">
+<h2>Print your photos</h2>
+<div class="templateBar">
+<button id="templates"><i data-lucide="folder-open"></i>Templates</button>
+<button id="saveTemplate"><i data-lucide="bookmark-plus"></i>Save template</button>
+</div>
+<small id="templateMessage" role="status" hidden></small>
+<label for="paper">Paper size</label>
+<select id="paper">
+<option value="a4">A4 (210 × 297 mm)</option>
+<option value="4x6">4 × 6 inches</option>
+<option value="5x7">5 × 7 inches</option>
+<option value="custom">Custom size</option>
+</select>
+<div id="customPaper" hidden>
+<label>Width<input type="number" id="paperWidth" step="any" value="210"></label>
+<label>Height<input type="number" id="paperHeight" step="any" value="297"></label>
+<label>Units<select id="units"><option value="mm">mm</option><option value="in">inches</option></select></label>
+</div>
+<div class="orientation">
+<b id="orientationLabel">Paper orientation</b>
+<div role="group" aria-labelledby="orientationLabel" class="orientations">
+<button id="portrait" aria-pressed="true"><span>Portrait</span><small></small></button>
+<button id="landscape" aria-pressed="false"><span>Landscape</span><small></small></button>
+</div>
+<small id="suggestion" role="status"></small>
+</div>
+<p id="summary" aria-live="polite"></p>
+<div class="editor-actions"><b>Copies per photo</b><button class="back" id="add"><i data-lucide="image-plus"></i>Add photos</button></div>
+<div id="people"></div>
+<template id="person"><div class="person">
+<img alt=""><div class="details"><b></b><small></small>
+<div class="actions"><button class="back edit">Edit crop</button><button class="back delete">Remove</button></div></div>
+<div class="counter"><button class="minus">−</button><input type="number" min="0" step="1"><button class="plus">+</button></div>
+</div></template>
+<button id="fill"></button>
+<div class="cut-options">
+<label class="toggle">Show cutting lines<input type="checkbox" role="switch" id="cutLines" aria-controls="cutFormats"></label>
+<div id="cutFormats" hidden>
+<span>Include lines in</span>
+<label><input type="checkbox" id="cut-print" checked> Print</label>
+<label><input type="checkbox" id="cut-pdf" checked> PDF</label>
+<label><input type="checkbox" id="cut-word" checked> Word</label>
+</div>
+</div>
+<button class="primary" id="print"><i data-lucide="printer"></i>Print all pages</button>
+<div class="downloads">
+<button id="pdf"><i data-lucide="download"></i>Download PDF</button>
+<button id="word"><i data-lucide="file-text"></i>Download Word</button>
+</div>
+<small id="printHint"></small>
+<button class="back" id="startOver"><i data-lucide="refresh-ccw"></i>Start a new sheet</button>
+</div></section>
+<div role="status" id="status"></div>
+</main>
+<div id="printPages" aria-hidden="true"></div>
+<dialog><button aria-label="Close" id="close">×</button><h2>How it works</h2>
+<h3>1. Choose your photos</h3><p>Select multiple files together, one portrait per person. Review each crop in turn. Processing happens in this browser.</p>
+<h3>2. Check the crop</h3><p>Choose a size, then drag, zoom or rotate. Turn on Remove background to choose white, blue or a custom color. Check the edges and your issuing authority’s rules on digital edits before printing.</p>
+<h3>3. Preview and print</h3><p>Choose your paper size, orientation and copy counts. Save a template to reuse the print settings in this browser. Next time, choose Templates or set a template as your default. Match your printer’s paper size and orientation to the preview and use 100% scale.</p></dialog>
+<dialog id="templateDialog" aria-labelledby="templateTitle">
+<h2 id="templateTitle">Print templates</h2>
+<small id="templateIntro">Templates are stored in this browser. Backups include print settings only, with no photos or copy counts.</small>
+<form id="templateForm">
+<label for="templateName">Template name</label>
+<input id="templateName" placeholder="e.g. Studio A4" maxlength="60" required autocomplete="off">
+<small id="templateSummary"></small>
+<label class="split"><input type="checkbox" id="templateDefault">Use by default on future visits</label>
+<small id="replaceNotice" class="warning" hidden></small>
+<div class="templateActions">
+<button type="button" class="dismiss">Cancel</button>
+<button class="primary" id="storeTemplate">Save template</button>
+</div>
+</form>
+<div id="templateLibrary">
+<div id="transfer" class="templateBar">
+<button id="importTemplates"><i data-lucide="upload"></i>Import JSON</button>
+<button id="exportTemplates"><i data-lucide="download"></i>Export JSON</button>
+<input id="backupFile" type="file" accept=".json,application/json" hidden>
+</div>
+<small id="transferStatus" role="status"></small>
+<div id="templateList"></div>
+<div class="templateActions"><button class="dismiss">Close</button></div>
+</div>
+<div id="transferReview" hidden>
+<small>Choose templates below. The previews use example 35 × 45 mm photos. Only print settings transfer.</small>
+<div class="editor-actions">
+<label class="split"><input type="checkbox" id="selectTemplates">Select all</label>
+<small id="selectionCount" aria-live="polite"></small>
+</div>
+<div id="reviewList"></div>
+<div class="templateActions">
+<button id="cancelTransfer">Cancel</button>
+<button id="confirmTransfer" class="primary" disabled>Import selected</button>
+</div>
+</div>
+<small id="templateError" class="warning" role="alert"></small>
+</dialog></body></html>
+
+
