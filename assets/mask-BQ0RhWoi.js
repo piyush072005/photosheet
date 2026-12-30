@@ -1,0 +1,1 @@
+function e(e,t,n,r=.002){let i=new Uint8Array(e.length),a=new Int32Array(e.length);function o(t){!i[t]&&e[t]>.04&&(i[t]=1,a[s++]=t)}let s;for(let c=0;c<e.length;c++)if(!(i[c]||e[c]<=.04)){s=0,o(c);for(let e=0;e<s;e++){let r=a[e];r%t&&o(r-1),r%t<t-1&&o(r+1),r>=t&&o(r-t),r<t*(n-1)&&o(r+t)}if(s<e.length*r)for(let t=0;t<s;t++)e[a[t]]=0}}export{e as t};
