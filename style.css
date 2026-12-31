@@ -99,8 +99,15 @@ h2{font-size:35px}.controls{gap:12px}.row button{padding:11px 5px;font-size:14px
 #blue span{background:#438ad9;border-color:#438ad9}
 #custom::-webkit-color-swatch-wrapper{padding:0}
 #custom::-webkit-color-swatch{border:none}
-#progress:not(:empty){margin-top:9px;font-size:13px}
-#cancelCutout{margin-top:10px}
+#cutoutStatus{text-align:center;max-width:390px}
+#cutoutStatus:has(#progress:empty):has(#cancelCutout[hidden]),.previewActions:not(:has(button:not([hidden]))){display:none}
+#progress{color:#42516b}
+#cutoutStatus:has(#cancelCutout:not([hidden])) #progress:before{content:"";display:inline-block;width:12px;height:12px;vertical-align:-2px;border-radius:50%;border:2px solid #bdcef5;border-top-color:var(--blue);margin-right:8px;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#cutoutStatus #progress:before{animation:none!important}}
+#cancelCutout{margin:10px auto 0}
+.previewActions{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+.previewActions button,#cancelCutout{font-size:14px;padding:9px 12px}
 .edgeTools{margin-top:6px}
 #saveOriginalPng{margin:12px 0 5px}
 #pngHint{font-size:13px}
@@ -252,7 +259,7 @@ h2{font-size:35px}.controls{gap:12px}.row button{padding:11px 5px;font-size:14px
   #layout .controls{gap:12px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-#compare{font-size:14px;color:var(--blue);border-color:#b6c8ef;padding:9px 18px}
+#compare{color:var(--blue);border-color:#b6c8ef}
 #compare[aria-pressed=true]{color:white;background:var(--blue)}
 #comparison{position:absolute;inset:0;--split:50%;overflow:hidden}
 #comparison #original{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0);box-shadow:none}

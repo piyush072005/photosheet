@@ -20,6 +20,7 @@
 <button class="primary" id="upload"><i data-lucide="upload"></i>Upload photos</button>
 <div>Drag and drop or paste images here</div>
 <small>JPG, PNG or WebP &nbsp;·&nbsp; Up to 20 MB each</small>
+<small>Automatic background removal · 104 MB download on first use</small>
 </div>
 <div class="homeLinks">
 <button id="trySample" class="back"><i data-lucide="image-plus"></i>Try a sample</button>
@@ -50,7 +51,14 @@
 <div id="divider" aria-hidden="true"><span>‹ ›</span></div>
 <input id="reveal" type="range" min="0" max="100" value="50" aria-label="Show original on the left and edited photo on the right">
 </div></div>
+<div id="cutoutStatus">
+<small id="progress" role="status"></small>
+<button id="cancelCutout" hidden>Keep original background</button>
+</div>
+<div class="previewActions">
 <button id="compare" aria-pressed="false" aria-controls="comparison" hidden>Compare before &amp; after</button>
+<button id="restoreBackground" hidden>Restore original background</button>
+</div>
 <div class="cropTools">
 <label class="split"><input id="guideToggle" type="checkbox">Show guides</label>
 <button id="saveJpeg" class="back"><i data-lucide="download"></i>Save JPEG</button>
@@ -89,8 +97,6 @@
 <button id="blue" aria-pressed="false"><span></span>Blue</button>
 <label for="custom"><input id="custom" type="color" value="#b5dcfa">Custom</label>
 </div>
-<small id="progress" role="status"></small>
-<button class="back" id="cancelCutout" hidden>Cancel processing</button>
 <button class="back" id="saveOriginalPng" hidden><i data-lucide="download"></i>Save full photo · lossless PNG</button>
 <small id="pngHint" hidden>Original dimensions, background changes only.</small>
 </div>
@@ -187,7 +193,7 @@
 <div id="printPages" aria-hidden="true"></div>
 <dialog><button aria-label="Close" id="close">×</button><h2>How it works</h2>
 <h3>1. Choose your photos</h3><p>Select multiple files together, one portrait per person. Review each crop in turn. Processing happens in this browser.</p>
-<h3>2. Check the crop</h3><p>Choose a size, then drag, zoom or rotate. Turn on Remove background to choose white, blue or a custom color. Check the edges and your issuing authority’s rules on digital edits before printing.</p>
+<h3>2. Check the crop</h3><p>Precision removes the background automatically. Choose white, blue or a custom color, or restore the original background below the preview. Drag, zoom or rotate to adjust the crop. Check your issuing authority’s rules on digital edits before printing.</p>
 <h3>3. Preview and print</h3><p>Choose your paper size, orientation and copy counts. Save a template to reuse the print settings in this browser. Next time, choose Templates or set a template as your default. Match your printer’s paper size and orientation to the preview and use 100% scale.</p></dialog>
 <dialog id="templateDialog" aria-labelledby="templateTitle">
 <h2 id="templateTitle">Print templates</h2>

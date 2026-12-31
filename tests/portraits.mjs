@@ -51,10 +51,14 @@ try{
   for(let i=0;i<6;i++){
     await page.waitForSelector('#filename:has-text("Photo '+(i+1)+' of 6")')
     if(!i){
-      await page.check('#remove')
-      await page.waitForSelector('#remove:enabled')
-      if(method!=='portrait')await page.selectOption('#cutoutModel',method)
-      await page.check('#repeatStyle')
+      assert.equal(await page.inputValue('#cutoutModel'),'precision')
+      assert.ok(await page.isChecked('#remove'))
+      if(method!=='precision'){
+        await page.click('#cancelCutout')
+        await page.selectOption('#cutoutModel',method)
+        await page.check('#remove')
+        await page.check('#repeatStyle')
+      }
     }
     await page.waitForSelector('#remove:enabled')
     assert.equal(await page.inputValue('#cutoutModel'),method)

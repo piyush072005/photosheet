@@ -142,7 +142,8 @@ async function loadPhoto(file){
     mask=null
     masks={}
     showPrecisionState(saved)
-    method.value=style?.method??(saved?'precision':'portrait')
+    // Reuse an explicit batch choice, otherwise every new file starts with Precision.
+    method.value=batchStyle?.method??'precision'
     resetBrush()
     setDetail(style)
     remove.checked=false
@@ -150,7 +151,7 @@ async function loadPhoto(file){
     progress.textContent=''
     chooseColor(style?.colorId??'white')
     reset()
-    remove.checked=!!style?.removed
+    remove.checked=batchStyle?.removed??true
     return true
   }catch(err){status.textContent='Could not open this image. Try another photo.'}
   finally{URL.revokeObjectURL(url)}
@@ -294,36 +295,44 @@ async function generateMask(id,signal){
   return portraitMask(img,face)
 }
 const cancelCutout=$('#cancelCutout')
+const restoreBackground=$('#restoreBackground')
+restoreBackground.onclick=()=>remove.click()
 method.onchange=remove.onchange=async()=>{
   brushMode('move')
   colors.hidden=!remove.checked
   progress.textContent=''
   let message=''
   if(remove.checked&&!masks[method.value]){
+    const requested=method.value
     const previous=Object.keys(masks).find(id=>masks[id]===mask)
     const controller=new AbortController()
     const {signal}=controller
+    cancelCutout.textContent=previous?'Cancel processing':'Keep original background'
     cancelCutout.hidden=false
+    restoreBackground.hidden=true
     cancelCutout.onclick=()=>controller.abort()
     $('#touchup').hidden=true
     $('#saveOriginalPng').hidden=$('#pngHint').hidden=true
     method.disabled=$('#saveJpeg').disabled=$('#skip').disabled=remove.disabled=$('#confirm').disabled=$('#replace').disabled=true
-    progress.textContent=method.value==='precision'?'Preparing Precision…':'Loading background removal…'
+    progress.textContent=requested==='precision'?'Removing background with Precision…':'Loading background removal…'
     try{
       try{
-        masks[method.value]=await generateMask(method.value,signal)
+        const generated=await generateMask(requested,signal)
+        signal.throwIfAborted()
+        masks[requested]=generated
       }catch{
         signal.throwIfAborted()
         method.value=previous??(method.value==='portrait'?'standard':'portrait')
         masks[method.value]??=await generateMask(method.value,signal)
-        message=previous?'Could not use that method. Your previous cutout is still here.':'Switched methods automatically. Check the face and hair.'
+        message=previous?'Could not use that method. Your previous cutout is still here.':
+          (requested==='precision'?'Precision was unavailable. Using Portrait instead.':'Switched methods automatically. Check the face and hair.')
       }
     }catch(error){
       if(!signal.aborted)console.warn(error)
-      method.value=previous??'portrait'
+      method.value=previous??requested
       remove.checked=!!previous
       colors.hidden=!previous
-      message=signal.aborted?'Processing canceled.':'Could not isolate the person. Try a clearer portrait or keep the original.'
+      message=signal.aborted?(previous?'Processing canceled.':'Original background kept.'):'Could not isolate the person. Try a clearer portrait or keep the original.'
     }finally{
       cancelCutout.hidden=true
       cancelCutout.onclick=null
@@ -335,13 +344,14 @@ method.onchange=remove.onchange=async()=>{
     resetBrush()
   }
   $('#touchup').hidden=!remove.checked
-  progress.textContent=message||(remove.checked?(method.value==='precision'?
-    storageUnavailable?'Precision worked, but this browser could not save the model for next time.':
-    'Check the outline. Trim edge and Recover edge adjust it in small steps.':
-    'Busy background? Try Precision. Each method keeps its own edits.'):'')
+  progress.textContent=message||(remove.checked&&method.value==='precision'&&storageUnavailable?
+    'Precision worked, but this browser could not save the model for next time.':'')
   draw()
 }
 function draw(){
+  restoreBackground.hidden=method.disabled||!masks[method.value]
+  const action=remove.checked?'Restore original background':'Reapply cutout'
+  if(restoreBackground.textContent!==action)restoreBackground.textContent=action
   $('#saveOriginalPng').hidden=$('#pngHint').hidden=!remove.checked||!mask||method.disabled
   const [iw,ih]=dimensions(),cw=canvas.width,ch=canvas.height
   scale=Math.max(cw/iw,ch/ih)*Number(zoom.value)
@@ -511,7 +521,7 @@ function edit(person){
   resetBrush()
   setDetail(person)
   colors.hidden=!person.removed
-  progress.textContent=person.removed?'Check the edges around your hair and shoulders.':''
+  progress.textContent=''
   $('#custom').value=person.custom
   chooseColor(person.colorId)
   reset()
@@ -522,6 +532,7 @@ function edit(person){
 }
 function openLayout(){
   editing=null
+  batchStyle=null
   $('#people').replaceChildren(...people.map((p,i)=>{
     const row=$('#person').content.firstElementChild.cloneNode(true)
     row.querySelector('img').src=p.photo

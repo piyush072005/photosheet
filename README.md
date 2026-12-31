@@ -7,12 +7,14 @@ Prepare passport photo sheets directly in your browser. Choose **Try a sample** 
 ## Make a sheet
 
 1. Select, paste or drop JPG, PNG or WebP images up to 20 MB each.
-2. Check the automatic crop. Drag or use arrow keys, zoom and rotate. Guides are preview-only. For a new background, choose a cutout method, turn on background removal and choose a color. PhotoSheet starts with **Portrait**. Once the 104 MB Precision model is saved in this browser, new photos default to **Precision · saved**. You can still switch methods. Editing a photo or reusing batch settings keeps the chosen method. **Cancel processing** returns to the previous cutout. **Standard** is a faster alternative.
+2. Precision removes the background automatically as each photo opens. Its first use downloads a 104 MB model. The default replacement is white. Choose blue or a custom color in the editor. If Precision is unavailable, PhotoSheet tries Portrait and tells you when it switches.
+   Choose **Keep original background** during processing to stop it, or **Restore original background** below the preview afterward. **Reapply cutout** brings back your selected color and brush edits without running the model again. Turn **Remove background** on to retry a canceled cutout.
+   Check the automatic crop. Drag or use arrow keys, zoom and rotate. Guides are preview-only.
    Use **Trim edge** to remove a thin fringe or **Recover edge** to expand the outline. Use **Erase** or **Restore** for local corrections. Undo reverses up to eight edits on the current mask. Switch to **Move** to reposition the portrait.
    Enable Enhance detail for adjustable sharpening on the sheet and a double-resolution individual JPEG. Upsampling cannot recover lost detail. Save an individual JPEG or confirm the crop to continue.
    Choose **Compare before & after** once either edit is enabled. Drag across the image or use the arrow keys. The left side shows the original at the same crop, zoom and rotation. The right side shows your edits. The divider and original overlay are excluded from every export.
    For a background-only export, choose **Save full photo · lossless PNG**. This keeps the original framing and pixel dimensions, applies the current mask and background, and bypasses zoom, rotation, sharpening and JPEG compression.
-3. For batches, optionally reuse the size and background settings while reviewing each crop separately.
+3. For batches, optionally reuse the size and background settings while reviewing each crop separately. Reuse keeps your selected cutout method or your choice to keep the original background. Reopening an existing photo preserves its settings.
 4. Choose the paper size, orientation and copies per person. Adjust margins and spacing in millimetres. The orientation comparison uses the selected sizes and counts.
 5. Print directly or download a PDF or Word document. Use the selected paper size and orientation, actual size (100%), one document copy, and no additional scaling or printer margins. Check that the printer supports the selected margins.
 
