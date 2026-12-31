@@ -1,10 +1,11 @@
 import './style.css'
 import {enhanceDetail} from './enhance.js'
+import {shiftEdge} from './mask.js'
 import {setupTemplates} from './templates.js'
 import {createIcons,BookmarkPlus,FolderOpen,ScanFace,CircleHelp,ShieldCheck,Upload,ImagePlus,Crop,Printer,ArrowLeft,ZoomOut,ZoomIn,RotateCw,RefreshCcw,ArrowRight,Download,FileText} from 'lucide'
 createIcons({icons:{BookmarkPlus,FolderOpen,ScanFace,CircleHelp,ShieldCheck,Upload,ImagePlus,Crop,Printer,ArrowLeft,ZoomOut,ZoomIn,RotateCw,RefreshCcw,ArrowRight,Download,FileText}})
 const $ = s => document.querySelector(s)
-const canvas=$('#result'), ctx=canvas.getContext('2d'), zoom=$('#zoom'), status=$('#status')
+const canvas=$('#result'), ctx=canvas.getContext('2d',{willReadFrequently:true}), zoom=$('#zoom'), status=$('#status')
 let img, detector, face, angle=0, cx,cy,w,h,scale
 let pages=[],pageIndex=0
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
@@ -78,6 +79,11 @@ async function advance(replacement){
       if(await loadPhoto(file)){
         filename=file.name
         editorTitle()
+        // Show the new portrait before a potentially long batch cutout.
+        if(remove.checked){
+          main.inert=false
+          await remove.onchange()
+        }
         return
       }
       skipped++
@@ -134,11 +140,7 @@ async function loadPhoto(file){
     progress.textContent=''
     chooseColor(style?.colorId??'white')
     reset()
-    if(style?.removed){
-      status.textContent='Removing background…'
-      remove.checked=true
-      await remove.onchange()
-    }
+    remove.checked=!!style?.removed
     return true
   }catch(err){status.textContent='Could not open this image. Try another photo.'}
   finally{URL.revokeObjectURL(url)}
@@ -225,8 +227,18 @@ for(const id of ['move','erase','restore'])$('#'+id).onclick=()=>brushMode(id)
 function copyMask(source){
   const copy=document.createElement('canvas')
   copy.width=source.width;copy.height=source.height
-  copy.getContext('2d').drawImage(source,0,0)
+  copy.getContext('2d',{willReadFrequently:true}).drawImage(source,0,0)
   return copy
+}
+function rememberMask(){
+  if(historyMasks.length>=8)historyMasks.shift()
+  historyMasks.push(copyMask(mask))
+  $('#undo').disabled=false
+}
+for(const id of ['trimEdge','recoverEdge'])$('#'+id).onclick=()=>{
+  rememberMask()
+  shiftEdge(mask,id==='recoverEdge')
+  draw()
 }
 $('#undo').onclick=()=>{
   mask=historyMasks.pop()
@@ -244,37 +256,53 @@ for(const id of ['white','blue','custom']){
   $('#'+id).onclick=select
   if(id==='custom') $('#custom').oninput=select
 }
-async function generateMask(id){
-  if(id==='portrait'){
+async function generateMask(id,signal){
+  if(id!=='standard'){
     const {matte}=await import('./matting.js')
-    return matte(img,face)
+    const precision=id==='precision'
+    return matte(img,face,precision,signal,percent=>{
+      progress.textContent=percent<100?'Loading model… '+percent+'%':
+        precision?'Refining edges on this device. This can take a minute…':'Separating the portrait on this device…'
+    })
   }
   const {portraitMask}=await import('./background.js')
-  return portraitMask(img)
+  signal.throwIfAborted()
+  return portraitMask(img,face)
 }
+const cancelCutout=$('#cancelCutout')
 method.onchange=remove.onchange=async()=>{
   brushMode('move')
   $('#cutoutOptions').hidden=colors.hidden=!remove.checked
   progress.textContent=''
-  let fallback=false
+  let message=''
   if(remove.checked&&!masks[method.value]){
+    const previous=Object.keys(masks).find(id=>masks[id]===mask)
+    const controller=new AbortController()
+    const {signal}=controller
+    cancelCutout.hidden=false
+    cancelCutout.onclick=()=>controller.abort()
     $('#touchup').hidden=true
+    $('#saveOriginalPng').hidden=$('#pngHint').hidden=true
     method.disabled=$('#saveJpeg').disabled=$('#skip').disabled=remove.disabled=$('#confirm').disabled=$('#replace').disabled=true
-    progress.textContent='Removing background locally. The first run may take a moment…'
+    progress.textContent=method.value==='precision'?'Loading Precision. The first download is 104 MB…':'Loading background removal…'
     try{
       try{
-        masks[method.value]=await generateMask(method.value)
+        masks[method.value]=await generateMask(method.value,signal)
       }catch{
-        method.value=method.value==='portrait'?'standard':'portrait'
-        masks[method.value]??=await generateMask(method.value)
-        fallback=true
+        signal.throwIfAborted()
+        method.value=previous??(method.value==='portrait'?'standard':'portrait')
+        masks[method.value]??=await generateMask(method.value,signal)
+        message=previous?'Could not use that method. Your previous cutout is still here.':'Switched methods automatically. Check the face and hair.'
       }
     }catch(error){
-      console.error(error)
-      remove.checked=false
-      $('#cutoutOptions').hidden=colors.hidden=true
-      progress.textContent='Could not isolate the person. Try a clearer portrait or keep the original.'
+      if(!signal.aborted)console.warn(error)
+      method.value=previous??'portrait'
+      remove.checked=!!previous
+      $('#cutoutOptions').hidden=colors.hidden=!previous
+      message=signal.aborted?'Processing canceled.':'Could not isolate the person. Try a clearer portrait or keep the original.'
     }finally{
+      cancelCutout.hidden=true
+      cancelCutout.onclick=null
       method.disabled=$('#saveJpeg').disabled=$('#skip').disabled=remove.disabled=$('#confirm').disabled=$('#replace').disabled=false
     }
   }
@@ -283,10 +311,13 @@ method.onchange=remove.onchange=async()=>{
     resetBrush()
   }
   $('#touchup').hidden=!remove.checked
-  if(remove.checked)progress.textContent=fallback?'Switched methods because the first cutout failed. Check the face and hair.':'Try the other method if edges look wrong. Each keeps its own brush edits.'
+  progress.textContent=message||(remove.checked?(method.value==='precision'?
+    'Check the outline. Trim edge and Recover edge adjust it in small steps.':
+    'Busy background? Try Precision. Each method keeps its own edits.'):'')
   draw()
 }
 function draw(){
+  $('#saveOriginalPng').hidden=$('#pngHint').hidden=!remove.checked||!mask||method.disabled
   const [iw,ih]=dimensions(),cw=canvas.width,ch=canvas.height
   scale=Math.max(cw/iw,ch/ih)*Number(zoom.value)
   const ppi=Math.round(600/scale)
@@ -300,7 +331,7 @@ function draw(){
   if(compare.hidden)comparing(false)
   if(!$('#comparison').hidden){
     if(original.width!==cw||original.height!==ch){original.width=cw;original.height=ch}
-    renderCrop(original.getContext('2d'),1,true)
+    renderCrop(original.getContext('2d',{willReadFrequently:true}),1,true)
   }
 }
 function renderCrop(ctx,factor,before=false){
@@ -328,6 +359,45 @@ function renderCrop(ctx,factor,before=false){
 }
 $('#reset').onclick=$('#size').onchange=reset
 $('#guideToggle').onchange=()=>{$('#guides').hidden=!$('#guideToggle').checked}
+$('#saveOriginalPng').onclick=()=>{
+  if(!mask||!remove.checked||method.disabled)return
+  const full=document.createElement('canvas')
+  full.width=img.naturalWidth
+  full.height=img.naturalHeight
+  const context=full.getContext('2d',{willReadFrequently:true})
+  if(!context){status.textContent='This image is too large for a full-size export on this device.';return}
+  // Decode at native size. Resample only the alpha mask, a strip at a time
+  // to avoid another full-size copy of a large camera image.
+  context.drawImage(img,0,0)
+  const strip=document.createElement('canvas')
+  strip.width=full.width;strip.height=Math.min(full.height,256)
+  const matte=strip.getContext('2d',{willReadFrequently:true})
+  matte.imageSmoothingQuality='high'
+  matte.globalCompositeOperation='copy'
+  for(let y=0;y<full.height;y+=256){
+    const height=Math.min(256,full.height-y)
+    matte.drawImage(mask,0,-y,full.width,full.height)
+    const band=matte.getImageData(0,0,full.width,height)
+    const pixels=context.getImageData(0,y,full.width,height)
+    for(let j=3;j<band.data.length;j+=4){
+      // Suppress faint colour bleed from interpolation at the opaque edge.
+      const a=band.data[j]
+      if(a<242)pixels.data[j]*=a<=5?0:a/255
+    }
+    context.putImageData(pixels,0,y)
+  }
+  context.globalCompositeOperation='destination-over'
+  context.fillStyle=background
+  context.fillRect(0,0,full.width,full.height)
+  full.toBlob(blob=>{
+    if(!blob){status.textContent='Could not save the full-size PNG.';return}
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(blob)
+    link.download='portrait-background.png'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  },'image/png')
+}
 $('#saveJpeg').onclick=()=>{
   const link=document.createElement('a')
   let output=canvas
@@ -371,9 +441,7 @@ canvas.onpointerdown=e=>{
   if(!e.isPrimary)return
   canvas.setPointerCapture(e.pointerId);drag=e
   if(mode!=='move'){
-    if(historyMasks.length>=8)historyMasks.shift()
-    historyMasks.push(copyMask(mask))
-    $('#undo').disabled=false
+    rememberMask()
     paint(e,e)
   }
 }

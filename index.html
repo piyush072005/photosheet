@@ -64,6 +64,10 @@
 <button id="undo" disabled>Undo</button>
 </div>
 <label id="brushSize" hidden>Brush size<input id="brush" type="range" min="4" max="85" value="28"></label>
+<div class="brushModes edgeTools" role="group" aria-label="Adjust the whole outline">
+<button id="trimEdge" title="Shrink the outline to remove a thin fringe">Trim edge</button>
+<button id="recoverEdge" title="Expand the outline to bring back missing edges">Recover edge</button>
+</div>
 </div>
 </div>
 <div class="controls">
@@ -78,7 +82,7 @@
 <label class="toggle">Remove background<input type="checkbox" role="switch" id="remove"></label>
 <div id="cutoutOptions" hidden>
 <label for="cutoutModel">Cutout method</label>
-<select id="cutoutModel"><option value="portrait">Portrait · soft edges</option><option value="standard">Standard · firmer edges</option></select>
+<select id="cutoutModel"><option value="portrait">Portrait · soft edges</option><option value="precision">Precision · 104 MB</option><option value="standard">Standard · fast</option></select>
 </div>
 <div id="colors" hidden role="group" aria-label="Background color">
 <button id="white" aria-pressed="true"><span></span>White</button>
@@ -86,6 +90,9 @@
 <label for="custom"><input id="custom" type="color" value="#b5dcfa">Custom</label>
 </div>
 <small id="progress" role="status"></small>
+<button class="back" id="cancelCutout" hidden>Cancel processing</button>
+<button class="back" id="saveOriginalPng" hidden><i data-lucide="download"></i>Save full photo · lossless PNG</button>
+<small id="pngHint" hidden>Original dimensions, background changes only.</small>
 </div>
 <div class="background">
 <label class="toggle">Enhance detail<input type="checkbox" role="switch" id="enhance"></label>

@@ -1,17 +1,49 @@
-import {env,InferenceSession,Tensor} from 'onnxruntime-web/wasm'
-import {clearSpecks} from './mask.js'
+import {clearSpecks,finishMask,protectFace} from './mask.js'
 import mjs from './node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs?url'
 import wasm from './node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm?url'
 
-// Serve the runtime and weights from this site. Never send pixels over the network.
-env.wasm.numThreads=1
-env.wasm.wasmPaths={mjs:new URL(mjs,document.baseURI).href,wasm:new URL(wasm,document.baseURI).href}
-let session
-export async function matte(image,face){
-  session??=await InferenceSession.create(new URL('modnet.onnx',document.baseURI).href,{executionProviders:['wasm']})
-  // Preserve aspect ratio and align to the model's downsampling stride.
-  const ratio=Math.min(512/Math.min(image.width,image.height),832/Math.max(image.width,image.height))
-  const aligned=n=>Math.max(64,Math.round(n*ratio/32)*32)
+const asset=path=>new URL(path,document.baseURI).href
+const paths={mjs:asset(mjs),wasm:asset(wasm)}
+let worker,activeModel,idleTimer
+function release(){
+  worker?.terminate()
+  worker=null
+}
+function infer(w,h,values,precision,signal,progress){
+  signal?.throwIfAborted()
+  clearTimeout(idleTimer)
+  const model=asset(precision?'birefnet-768.onnx':'modnet.onnx')
+  if(activeModel!==model)release()
+  worker??=new Worker(new URL('./matte-worker.js',import.meta.url),{type:'module'})
+  activeModel=model
+  return new Promise((resolve,reject)=>{
+    const finish=(error,alpha)=>{
+      worker.onmessage=worker.onerror=worker.onmessageerror=null
+      signal?.removeEventListener('abort',cancel)
+      if(error){release();reject(error)}
+      else{
+        idleTimer=setTimeout(release,precision?60000:180000)
+        resolve(alpha)
+      }
+    }
+    const cancel=()=>finish(signal.reason)
+    signal?.addEventListener('abort',cancel,{once:true})
+    worker.onerror=worker.onmessageerror=()=>finish(Error('Background worker unavailable'))
+    worker.onmessage=({data})=>{
+      if(data.percent!==undefined)progress?.(data.percent)
+      else finish(data.error?Error(data.error):null,data.alpha)
+    }
+    worker.postMessage({w,h,values,model,precision,paths},[values.buffer])
+  })
+}
+
+export async function matte(image,face,precision=false,signal,progress){
+  // MODNet has a dynamic stride-aligned input. BiRefNet takes a fixed square
+  // and returns logits. Map only its mask back to the photo aspect ratio.
+  // Avoid enlarging JPEG blocks into features that look like holes in hair.
+  const short=Math.min(image.width,image.height)
+  const ratio=Math.min(Math.max(224/short,1.25),512/short,832/Math.max(image.width,image.height))
+  const aligned=n=>precision?768:Math.max(64,Math.round(n*ratio/32)*32)
   const canvas=document.createElement('canvas')
   const w=canvas.width=aligned(image.width),h=canvas.height=aligned(image.height)
   const ctx=canvas.getContext('2d',{willReadFrequently:true})
@@ -21,14 +53,14 @@ export async function matte(image,face){
   ctx.drawImage(image,0,0,w,h)
   const data=ctx.getImageData(0,0,w,h)
   const size=w*h,values=new Float32Array(3*size)
+  const mean=[.485,.456,.406],std=[.229,.224,.225]
   for(let i=0;i<size;i++){
-    for(let c=0;c<3;c++)values[c*size+i]=data.data[4*i+c]/127.5-1
+    for(let c=0;c<3;c++){
+      const v=data.data[4*i+c]
+      values[c*size+i]=precision?(v/255-mean[c])/std[c]:v/127.5-1
+    }
   }
-  const input=new Tensor('float32',values,[1,3,h,w])
-  const result=await session.run({[session.inputNames[0]]:input})
-  const output=result[session.outputNames[0]]
-  const alpha=output.data
-  if(alpha.length!==size)throw Error('Unexpected matte dimensions')
+  const alpha=await infer(w,h,values,precision,signal,progress)
   // Only suppress faint detached haze away from confident foreground.
   // Keep partial coverage right next to hairs and other fine edges.
   const near=new Uint8Array(size)
@@ -39,38 +71,21 @@ export async function matte(image,face){
       near.fill(1,row*w+Math.max(0,x-3),row*w+Math.min(w,x+4))
   }
   const backdrop=flatBackground(data.data,alpha)
-  let area=0,core=0,covered=0
+  let area=0
   for(let i=0;i<size;i++){
     let a=alpha[i]
-    if(!near[i])a*=Math.max(0,Math.min(1,(a-.38)/.22))
-    if(backdrop&&a<.97){
+    if(!near[i]&&!precision)a*=Math.max(0,Math.min(1,(a-.18)/.32))
+    if(backdrop&&a<.9){
       const distance=Math.hypot(data.data[4*i]-backdrop[0],data.data[4*i+1]-backdrop[1],data.data[4*i+2]-backdrop[2])
-      a*=Math.max(0,Math.min(1,(distance-12)/55))
-    }
-    if(face){
-      const [x,y,bw,bh]=face
-      const dx=((i%w+.5)*image.width/w-x)/bw-.5
-      const dy=((Math.floor(i/w)+.5)*image.height/h-y)/bh-.5
-      const distance=dx*dx+dy*dy
-      if(distance<.09){
-        core++
-        covered+=alpha[i]
-        a=Math.max(a,Math.min(1,(.09-distance)/.03))
-      }
+      a*=Math.max(0,Math.min(1,(distance-8)/32))
     }
     if(a>.5)area++
     alpha[i]=a
   }
-  clearSpecks(alpha,w,h,.008)
-  for(let i=0;i<size;i++){
-    const a=alpha[i]
-    data.data[i*4+3]=a>=.9?255:a<=.03?0:Math.round(255*a)
-  }
-  input.dispose()
-  output.dispose()
-  if(area<size*.005||covered<core*.88)throw Error('Unreliable portrait mask')
-  ctx.putImageData(data,0,0)
-  return canvas
+  if(area<size*.005||area>size*.999)throw Error('Unreliable portrait mask')
+  clearSpecks(alpha,w,h,precision ? .002 : .008)
+  protectFace(alpha,w,h,image,face)
+  return finishMask(image,alpha,w,h)
 }
 
 // Only apply colour-based fringe cleanup when the background is nearly uniform.

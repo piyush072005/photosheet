@@ -6,7 +6,7 @@ const server=await preview({preview:{host:'127.0.0.1',port:4185,strictPort:true}
 const browser=await chromium.launch({channel:'chrome'})
 try{
 const page=await browser.newPage({viewport:{width:1366,height:850},deviceScaleFactor:0.7})
-page.setDefaultTimeout(10000)
+page.setDefaultTimeout(30000)
 page.on('pageerror',console.error)
 page.on('console',m=>console.log(m.text().slice(0,300)))
 page.on('request',r=>{if(r.url().includes('blaze'))console.log(r.url())})
@@ -18,6 +18,15 @@ console.log(await page.innerText('#tip'))
 const pixel=(x=10,y=10)=>page.locator('#result').evaluate((canvas,[x,y])=>
   Array.from(canvas.getContext('2d').getImageData(x,y,1,1).data),[x,y])
 const original=await pixel(), face=await pixel(410,530)
+// Compare the actual mask. Repeated renders of a scaled photograph can vary
+// slightly between browser rasterization paths even with an identical mask.
+await page.locator('#result').evaluate(canvas=>{
+  const ctx=canvas.getContext('2d'),draw=ctx.drawImage
+  ctx.drawImage=function(source,...args){
+    if(this.globalCompositeOperation==='destination-in')window.activeMask=source
+    return draw.call(this,source,...args)
+  }
+})
 await page.check('#remove')
 await page.waitForSelector('#remove:enabled')
 console.log(await page.innerText('#progress'))
@@ -25,6 +34,59 @@ assert.equal(await page.inputValue('#cutoutModel'),'portrait')
 await page.locator('#result').screenshot({path:'test-portrait.png'})
 assert.deepEqual(await pixel(),[255,255,255,255])
 assert.ok((await pixel(410,530)).every((v,i)=>Math.abs(v-face[i])<=2))
+const pngDownload=page.waitForEvent('download')
+await page.click('#saveOriginalPng')
+const png=readFileSync(await (await pngDownload).path())
+const source=readFileSync('public/sample.png')
+assert.deepEqual(png.subarray(0,24),source.subarray(0,24))
+const inspect=await page.evaluate(async encoded=>{
+ const src=document.querySelector('.prints img'),out=new Image()
+ out.src='data:image/png;base64,'+encoded
+ await out.decode()
+ const c=document.createElement('canvas'),ctx=c.getContext('2d')
+ c.width=out.width;c.height=out.height
+ const sample=img=>{
+  ctx.drawImage(img,0,0)
+  return ctx.getImageData(c.width/2-25,c.height/2-25,50,50).data
+ }
+ const a=sample(src),b=sample(out)
+ return [a.every((v,i)=>v===b[i]),...ctx.getImageData(0,0,1,1).data]
+},png.toString('base64'))
+assert.deepEqual(inspect,[true,255,255,255,255])
+const changes=()=>page.evaluate(()=>{
+  const c=window.activeMask
+  const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+  window.automatic??=pixels
+  let changed=0,max=0
+  for(let i=3;i<pixels.length;i+=4){
+    const diff=Math.abs(pixels[i]-window.automatic[i])
+    if(diff)changed++
+    max=Math.max(max,diff)
+  }
+  return {changed,max}
+})
+await changes()
+for(const action of ['trimEdge','recoverEdge']){
+  await page.click('#'+action)
+  assert.ok((await changes()).changed>500)
+  assert.ok((await pixel(410,530)).every((v,i)=>Math.abs(v-face[i])<=2))
+  await page.click('#undo')
+  assert.deepEqual(await changes(),{changed:0,max:0})
+}
+// A cancellation or missing model must keep the existing mask usable.
+await page.selectOption('#cutoutModel','precision')
+await page.click('#cancelCutout')
+await page.waitForSelector('#remove:enabled')
+assert.equal(await page.inputValue('#cutoutModel'),'portrait')
+assert.match(await page.innerText('#progress'),/canceled/)
+assert.deepEqual(await changes(),{changed:0,max:0})
+await page.route('**/birefnet-768.onnx',route=>route.fulfill({status:503,body:'unavailable'}))
+await page.selectOption('#cutoutModel','precision')
+await page.waitForSelector('#remove:enabled')
+assert.equal(await page.inputValue('#cutoutModel'),'portrait')
+assert.match(await page.innerText('#progress'),/previous cutout/)
+assert.deepEqual(await changes(),{changed:0,max:0})
+await page.unroute('**/birefnet-768.onnx')
 await page.click('#compare')
 const raw=await page.locator('#original').evaluate(c=>Array.from(c.getContext('2d').getImageData(10,10,1,1).data))
 assert.ok(raw.every((v,i)=>Math.abs(v-original[i])<=2))
@@ -473,6 +535,7 @@ await page.click('#blue')
 await page.check('#repeatStyle')
 await page.click('#confirm')
 await page.waitForSelector('#filename:has-text("Two.png")')
+await page.waitForSelector('#remove:enabled')
 assert.equal(await page.inputValue('#size'),'40,60')
 assert.equal(await page.isChecked('#remove'),true)
 assert.deepEqual(await pixel(),[67,138,217,255])

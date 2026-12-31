@@ -4,6 +4,7 @@
   "description": "Browser-based passport photo editor and print sheet maker",
   "scripts": {
     "test": "npm run build && node test.mjs",
+    "test:portraits": "node tests/portraits.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

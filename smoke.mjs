@@ -21,7 +21,17 @@ try{
   await page.waitForSelector('#remove:enabled')
   assert.ok(await page.isChecked('#remove'))
   assert.equal(await page.inputValue('#cutoutModel'),'portrait')
+  assert.equal(await page.locator('#cutoutModel option[value="precision"]').count(),1)
+  if(process.argv.includes('--precision')){
+    await page.selectOption('#cutoutModel','precision')
+    await page.waitForSelector('#remove:enabled',{timeout:240000})
+    assert.equal(await page.inputValue('#cutoutModel'),'precision',await page.innerText('#progress'))
+    assert.ok(await page.isChecked('#remove'))
+    console.log('Precision completed on the sample')
+  }
   await page.click('#blue')
+  await page.click('#trimEdge')
+  await page.click('#undo')
   await page.click('#erase')
   await page.locator('#result').click()
   await page.click('#undo')
@@ -33,7 +43,7 @@ try{
   await page.press('#reveal','End')
   assert.match(await page.innerText('#resolution'),/1654 × 2126/)
   await checkWidth()
-  for(const id of ['saveJpeg','pdf','word']){
+  for(const id of ['saveOriginalPng','saveJpeg','pdf','word']){
     if(id==='pdf'){
       await page.click('#confirm')
       await page.fill('#count','31')

@@ -100,6 +100,10 @@ h2{font-size:35px}.controls{gap:12px}.row button{padding:11px 5px;font-size:14px
 #custom::-webkit-color-swatch-wrapper{padding:0}
 #custom::-webkit-color-swatch{border:none}
 #progress:not(:empty){margin-top:9px;font-size:13px}
+#cancelCutout{margin-top:10px}
+.edgeTools{margin-top:6px}
+#saveOriginalPng{margin:12px 0 5px}
+#pngHint{font-size:13px}
 #editor{margin-block:32px}
 @media(max-width:760px){#editor{margin-top:0}.background{padding-top:10px}}
 .editor-actions,.actions,.counter,.person{display:flex;align-items:center;gap:10px}
