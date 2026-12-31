@@ -1,42 +1,25 @@
 import {env,InferenceSession,Tensor} from 'onnxruntime-web/wasm'
+import {modelWeights} from './model-cache.js'
 
-// A worker owns one session at a time. Terminating it also cancels a long
-// inference and releases its WebAssembly heap on memory-constrained devices.
+// One session per active method. Terminating the worker also cancels long
+// inference and releases its WebAssembly heap.
 let session
-async function weights(url){
-  const response=await fetch(url)
-  if(!response.ok)throw Error('Model download failed')
-  const size=Number(response.headers.get('Content-Length'))
-  if(!response.body||!size||response.headers.has('Content-Encoding'))return response.arrayBuffer()
-  const bytes=new Uint8Array(size),reader=response.body.getReader()
-  let loaded=0,last=-1
-  while(true){
-    const {done,value}=await reader.read()
-    if(done)break
-    bytes.set(value,loaded)
-    loaded+=value.length
-    const percent=Math.floor(100*loaded/size)
-    if(percent!==last)postMessage({percent})
-    last=percent
-  }
-  if(loaded!==size)throw Error('Incomplete model download')
-  return bytes
-}
-
-self.onmessage=async({data:{w,h,values,model,precision,paths}})=>{
-  let input,output
+self.onmessage=async({data:{w,h,values,model,precision,paths,useThreads}})=>{
+  let input,output,loaded=false
+  const threads=precision&&useThreads&&self.crossOriginIsolated?
+    Math.min(6,Math.max(1,Math.floor((navigator.hardwareConcurrency||2)/2))):1
   try{
     if(!session){
-      env.wasm.numThreads=1
+      env.wasm.numThreads=threads
       env.wasm.wasmPaths=paths
-      const bytes=await weights(model)
-      postMessage({percent:100})
+      const bytes=await modelWeights(model,message=>postMessage(message))
+      loaded=true
       const options={executionProviders:['wasm']}
-      // The 768 px network is already optimized. Avoid a second graph rewrite
-      // and large persistent scratch buffers on phones.
+      // The 768 px network was already optimized during conversion.
       if(precision)Object.assign(options,{graphOptimizationLevel:'disabled',enableCpuMemArena:false,enableMemPattern:false})
       session=await InferenceSession.create(bytes,options)
-    }else postMessage({percent:100})
+    }else postMessage({stage:'ready',source:'memory'})
+    postMessage({stage:'running',threads})
     input=new Tensor('float32',values,[1,3,h,w])
     const result=await session.run({[session.inputNames[0]]:input})
     output=result[session.outputNames[0]]
@@ -47,7 +30,10 @@ self.onmessage=async({data:{w,h,values,model,precision,paths}})=>{
     }
     postMessage({alpha},[alpha.buffer])
   }catch(error){
-    postMessage({error:error.message||'Could not run background removal'})
+    // Restart on a single thread if the browser couldn't start the pool.
+    if(threads>1&&(loaded||session)&&values.byteLength){
+      postMessage({retry:values},[values.buffer])
+    }else postMessage({error:error.message||'Could not run background removal'})
   }finally{
     input?.dispose()
     output?.dispose()

@@ -5,6 +5,7 @@ import wasm from './node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.was
 const asset=path=>new URL(path,document.baseURI).href
 const paths={mjs:asset(mjs),wasm:asset(wasm)}
 let worker,activeModel,idleTimer
+let useThreads=self.crossOriginIsolated&&typeof SharedArrayBuffer!=='undefined'
 function release(){
   worker?.terminate()
   worker=null
@@ -22,7 +23,7 @@ function infer(w,h,values,precision,signal,progress){
       signal?.removeEventListener('abort',cancel)
       if(error){release();reject(error)}
       else{
-        idleTimer=setTimeout(release,precision?60000:180000)
+        idleTimer=setTimeout(release,180000)
         resolve(alpha)
       }
     }
@@ -30,10 +31,15 @@ function infer(w,h,values,precision,signal,progress){
     signal?.addEventListener('abort',cancel,{once:true})
     worker.onerror=worker.onmessageerror=()=>finish(Error('Background worker unavailable'))
     worker.onmessage=({data})=>{
-      if(data.percent!==undefined)progress?.(data.percent)
+      if(data.retry){
+        useThreads=false
+        release()
+        signal?.removeEventListener('abort',cancel)
+        resolve(infer(w,h,data.retry,precision,signal,progress))
+      }else if(data.stage)progress?.(data)
       else finish(data.error?Error(data.error):null,data.alpha)
     }
-    worker.postMessage({w,h,values,model,precision,paths},[values.buffer])
+    worker.postMessage({w,h,values,model,precision,paths,useThreads},[values.buffer])
   })
 }
 
@@ -63,18 +69,20 @@ export async function matte(image,face,precision=false,signal,progress){
   const alpha=await infer(w,h,values,precision,signal,progress)
   // Only suppress faint detached haze away from confident foreground.
   // Keep partial coverage right next to hairs and other fine edges.
-  const near=new Uint8Array(size)
-  for(let i=0;i<size;i++){
-    if(alpha[i]<.6)continue
-    const x=i%w,y=Math.floor(i/w)
-    for(let row=Math.max(0,y-3);row<=Math.min(h-1,y+3);row++)
-      near.fill(1,row*w+Math.max(0,x-3),row*w+Math.min(w,x+4))
+  const near=precision?null:new Uint8Array(size)
+  if(near){
+    for(let i=0;i<size;i++){
+      if(alpha[i]<.6)continue
+      const x=i%w,y=Math.floor(i/w)
+      for(let row=Math.max(0,y-3);row<=Math.min(h-1,y+3);row++)
+        near.fill(1,row*w+Math.max(0,x-3),row*w+Math.min(w,x+4))
+    }
   }
   const backdrop=flatBackground(data.data,alpha)
   let area=0
   for(let i=0;i<size;i++){
     let a=alpha[i]
-    if(!near[i]&&!precision)a*=Math.max(0,Math.min(1,(a-.18)/.32))
+    if(near&&!near[i])a*=Math.max(0,Math.min(1,(a-.18)/.32))
     if(backdrop&&a<.9){
       const distance=Math.hypot(data.data[4*i]-backdrop[0],data.data[4*i+1]-backdrop[1],data.data[4*i+2]-backdrop[2])
       a*=Math.max(0,Math.min(1,(distance-8)/32))

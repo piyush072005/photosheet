@@ -1,10 +1,16 @@
 import './style.css'
 import {enhanceDetail} from './enhance.js'
 import {shiftEdge} from './mask.js'
+import {precisionSaved} from './model-cache.js'
 import {setupTemplates} from './templates.js'
 import {createIcons,BookmarkPlus,FolderOpen,ScanFace,CircleHelp,ShieldCheck,Upload,ImagePlus,Crop,Printer,ArrowLeft,ZoomOut,ZoomIn,RotateCw,RefreshCcw,ArrowRight,Download,FileText} from 'lucide'
 createIcons({icons:{BookmarkPlus,FolderOpen,ScanFace,CircleHelp,ShieldCheck,Upload,ImagePlus,Crop,Printer,ArrowLeft,ZoomOut,ZoomIn,RotateCw,RefreshCcw,ArrowRight,Download,FileText}})
 const $ = s => document.querySelector(s)
+// Optional on static hosts. A browser without service workers still uses
+// the same model and can store its weights in Cache Storage.
+if(import.meta.env.PROD&&'serviceWorker' in navigator){
+  navigator.serviceWorker.register(new URL('precision-worker.js',document.baseURI)).catch(()=>{})
+}
 const canvas=$('#result'), ctx=canvas.getContext('2d',{willReadFrequently:true}), zoom=$('#zoom'), status=$('#status')
 let img, detector, face, angle=0, cx,cy,w,h,scale
 let pages=[],pageIndex=0
@@ -132,7 +138,7 @@ async function loadPhoto(file){
     mask=null
     masks={}
     method.value=style?.method??'portrait'
-    $('#cutoutOptions').hidden=true
+    precisionSaved().then(showPrecisionState)
     resetBrush()
     setDetail(style)
     remove.checked=false
@@ -209,6 +215,10 @@ enhance.onchange=strength.oninput=()=>{
 }
 let mask, background,masks={}
 const method=$('#cutoutModel')
+let storageUnavailable=false
+function showPrecisionState(saved){
+  method.querySelector('[value="precision"]').textContent=saved?'Precision · saved':'Precision · 104 MB'
+}
 let mode='move',inverse,historyMasks=[]
 function brushMode(next){
   comparing(false)
@@ -260,9 +270,19 @@ async function generateMask(id,signal){
   if(id!=='standard'){
     const {matte}=await import('./matting.js')
     const precision=id==='precision'
-    return matte(img,face,precision,signal,percent=>{
-      progress.textContent=percent<100?'Loading model… '+percent+'%':
-        precision?'Refining edges on this device. This can take a minute…':'Separating the portrait on this device…'
+    return matte(img,face,precision,signal,({stage,source,percent,threads})=>{
+      if(stage==='loading'){
+        progress.textContent=(precision?'Loading Precision (104 MB)':'Loading Portrait')+'… '+percent+'%'
+      }else if(stage==='ready'){
+        if(precision&&source!=='memory'){
+          storageUnavailable=source==='temporary'
+          showPrecisionState(!storageUnavailable)
+        }
+        progress.textContent=source==='saved'?'Opening saved model…':'Preparing cutout…'
+      }else{
+        progress.textContent=precision?(threads>1?'Refining edges on multiple cores…':'Refining edges on this device…'):
+          'Separating the portrait on this device…'
+      }
     })
   }
   const {portraitMask}=await import('./background.js')
@@ -272,7 +292,7 @@ async function generateMask(id,signal){
 const cancelCutout=$('#cancelCutout')
 method.onchange=remove.onchange=async()=>{
   brushMode('move')
-  $('#cutoutOptions').hidden=colors.hidden=!remove.checked
+  colors.hidden=!remove.checked
   progress.textContent=''
   let message=''
   if(remove.checked&&!masks[method.value]){
@@ -284,7 +304,7 @@ method.onchange=remove.onchange=async()=>{
     $('#touchup').hidden=true
     $('#saveOriginalPng').hidden=$('#pngHint').hidden=true
     method.disabled=$('#saveJpeg').disabled=$('#skip').disabled=remove.disabled=$('#confirm').disabled=$('#replace').disabled=true
-    progress.textContent=method.value==='precision'?'Loading Precision. The first download is 104 MB…':'Loading background removal…'
+    progress.textContent=method.value==='precision'?'Preparing Precision…':'Loading background removal…'
     try{
       try{
         masks[method.value]=await generateMask(method.value,signal)
@@ -298,7 +318,7 @@ method.onchange=remove.onchange=async()=>{
       if(!signal.aborted)console.warn(error)
       method.value=previous??'portrait'
       remove.checked=!!previous
-      $('#cutoutOptions').hidden=colors.hidden=!previous
+      colors.hidden=!previous
       message=signal.aborted?'Processing canceled.':'Could not isolate the person. Try a clearer portrait or keep the original.'
     }finally{
       cancelCutout.hidden=true
@@ -312,6 +332,7 @@ method.onchange=remove.onchange=async()=>{
   }
   $('#touchup').hidden=!remove.checked
   progress.textContent=message||(remove.checked?(method.value==='precision'?
+    storageUnavailable?'Precision worked, but this browser could not save the model for next time.':
     'Check the outline. Trim edge and Recover edge adjust it in small steps.':
     'Busy background? Try Precision. Each method keeps its own edits.'):'')
   draw()
@@ -483,7 +504,6 @@ function edit(person){
   method.value=person.method
   masks=Object.fromEntries(Object.entries(person.masks).map(([id,m])=>[id,copyMask(m)]))
   mask=masks[method.value]
-  $('#cutoutOptions').hidden=!person.removed
   resetBrush()
   setDetail(person)
   colors.hidden=!person.removed

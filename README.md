@@ -7,7 +7,7 @@ Prepare passport photo sheets directly in your browser. Choose **Try a sample** 
 ## Make a sheet
 
 1. Select, paste or drop JPG, PNG or WebP images up to 20 MB each.
-2. Check the automatic crop. Drag or use arrow keys, zoom and rotate. Guides are preview-only. Turn on background removal and choose a color. **Portrait** is the default. Try **Precision** for a busy background or complex outline. It downloads a 104 MB model on first use and can take a minute or longer. **Cancel processing** returns to the previous cutout. **Standard** is a faster alternative.
+2. Check the automatic crop. Drag or use arrow keys, zoom and rotate. Guides are preview-only. Choose a cutout method, turn on background removal and choose a color. **Portrait** is the default. For busy backgrounds choose **Precision** before turning the switch on to skip processing in Portrait first. The first Precision download is 104 MB. **Precision · saved** means the model is stored in this browser. **Cancel processing** returns to the previous cutout. **Standard** is a faster alternative.
    Use **Trim edge** to remove a thin fringe or **Recover edge** to expand the outline. Use **Erase** or **Restore** for local corrections. Undo reverses up to eight edits on the current mask. Switch to **Move** to reposition the portrait.
    Enable Enhance detail for adjustable sharpening on the sheet and a double-resolution individual JPEG. Upsampling cannot recover lost detail. Save an individual JPEG or confirm the crop to continue.
    Choose **Compare before & after** once either edit is enabled. Drag across the image or use the arrow keys. The left side shows the original at the same crop, zoom and rotation. The right side shows your edits. The divider and original overlay are excluded from every export.
@@ -21,6 +21,8 @@ Background changes are optional. Review the crop, hair edges and applicable docu
 ## Privacy and templates
 
 Photos are processed in the browser and kept in memory for this session. The site has no image upload backend. Models, fonts and scripts load from the site itself. Closing or refreshing the page clears the current sheet. Saved templates use browser local storage and exclude photos and copy counts.
+
+The browser stores the Portrait and Precision model files in Cache Storage after first use. PhotoSheet validates the files before use and shares a download across tabs when Web Locks are available. A changed model, cleared site data, private browsing or storage limits can require another download. When saving is unavailable, processing can still run in memory.
 
 To move settings to a different browser or site address, use **Manage print templates → Export JSON** on the original site. Select **Import JSON** on the destination and review your selections. Matching names can be skipped, replaced, or kept as numbered copies.
 
@@ -37,11 +39,15 @@ npm run preview
 
 The test suite builds the app, serves it on a local test port and exercises cropping, masking, printing, multi-page layouts and template transfers. It saves temporary samples matching test-* in the project root. Run `npm run smoke` to check the public site or `npm run smoke -- http://localhost:4173/` to check a local preview. The smoke test uses the sample portrait.
 
+Run `npm run test:precision` after building. It opens two tabs in a temporary Chrome profile, blocks duplicate model requests, reopens the app after a browser restart, and compares the exported PNGs. An optional URL tests a deployed build.
+
 After building, run `npm run test:portraits` and `npm run test:portraits -- portrait --small` to check six synthetic portraits and their 160 × 200 JPEG versions. Use `npm run test:portraits -- precision` to check the larger model. These tests inspect sampled regions of the exported PNGs and save contact sheets for visual edge review. The fixtures stay out of the published site.
 
 ## Deployment
 
 The main branch contains source. GitHub Pages serves the production build from the root of the gh-pages branch. Publish the contents of dist after a successful build, including the model files, .nojekyll and license notices. Vite uses relative paths so the app also works from a subdirectory.
+
+Keep `precision-worker.js` beside `index.html`. On subsequent visits the service worker adds isolation headers to the app page and its workers, allowing Precision to use up to six CPU threads on supported devices. The first visit can run on a single thread. Update the file size and SHA-256 digest in `model-cache.js` when replacing either ONNX model.
 
 ## Assets
 
