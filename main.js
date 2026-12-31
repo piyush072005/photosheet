@@ -130,15 +130,19 @@ async function loadPhoto(file){
     const image=new Image()
     image.src=url
     await image.decode()
-    face=await detect(image).catch(err=>{console.warn(err);return null})
+    const [box,saved]=await Promise.all([
+      detect(image).catch(err=>{console.warn(err);return null}),
+      precisionSaved()
+    ])
+    face=box
     img=image
     const style=editing??batchStyle
     $('#size').value=style?.size??'35,45'
     $('#custom').value=style?.custom??'#b5dcfa'
     mask=null
     masks={}
-    method.value=style?.method??'portrait'
-    precisionSaved().then(showPrecisionState)
+    showPrecisionState(saved)
+    method.value=style?.method??(saved?'precision':'portrait')
     resetBrush()
     setDetail(style)
     remove.checked=false
